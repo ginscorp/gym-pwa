@@ -2,7 +2,17 @@
 
 [Русский](README.ru.md)
 
+![A local workout journal with templates, set tracking and progress reports.](docs/assets/hero-en.png)
+
+[Start](#start) · [Screenshots](#screenshots) · [Source release](https://github.com/ginscorp/gym-pwa/releases/tag/v0.2.0)
+
 Gym is a workout journal with templates, sets, history, progress charts and CSV reports. The source release starts with an empty journal and five example exercises. Browser data is kept in IndexedDB and a local SQLite database. The interface is currently in Russian.
+
+## Features
+
+- Start from the included demo template and switch exercises during a workout.
+- Record weights and repetitions, review history, and export reports as CSV.
+- Keep the journal in local SQLite and browser IndexedDB.
 
 ## Start
 
@@ -16,4 +26,17 @@ Open [the local journal](http://127.0.0.1:5188/). The launcher builds the PWA as
 
 This edition includes workout tracking and local analysis. PDF export, the original private catalog, optional imports and hosted sign-in are outside this source edition. GitHub provides source archives.
 
-[MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Verification](VALIDATION.md)
+## Screenshots
+
+Visuals show the real interface using synthetic data.
+
+<table>
+<tr>
+<td align="center" width="50%"><strong>Start a workout from a template</strong><br><br><a href="docs/assets/journal.png"><img src="docs/assets/journal.png" width="360" alt="Start a workout from a template"></a></td>
+<td align="center" width="50%"><strong>Record weight, reps and completed sets</strong><br><br><a href="docs/assets/workout.png"><img src="docs/assets/workout.png" width="360" alt="Record weight, reps and completed sets"></a></td>
+</tr>
+</table>
+
+## License and contributions
+
+[MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Verification](VALIDATION.md) · [AGENTS.md](AGENTS.md)
