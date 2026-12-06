@@ -1,0 +1,52 @@
+function ask(worker, message, timeout=2500) {
+  return new Promise(resolve=>{
+    const channel=new MessageChannel();
+    const timer=setTimeout(()=>{channel.port1.close();resolve(null);},timeout);
+    channel.port1.onmessage=event=>{clearTimeout(timer);channel.port1.close();resolve(event.data);};
+    try {worker.postMessage(message,[channel.port2]);}
+    catch {clearTimeout(timer);channel.port1.close();resolve(null);}
+  });
+}
+
+export async function setupPwa({safe,ready,flush,compatible,show}) {
+  if (!("serviceWorker" in navigator) || !new URL(import.meta.url).pathname.startsWith("/assets/")) return;
+  navigator.serviceWorker.addEventListener("message",event=>{
+    if (event.data?.type==="CHECK_UPDATE_SAFETY") {
+      event.ports[0]?.postMessage({challenge:event.data.challenge,safe:safe()});
+    }
+    if (event.data?.type==="UPDATE_READY") offer();
+  });
+  const registration=await navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"});
+  function offer() {
+    if (navigator.serviceWorker.controller && registration.waiting) show("Доступно обновление",apply);
+  }
+  async function apply() {
+    if (!safe()) {show("Обновление доступно после тренировки",apply);return;}
+    await flush();
+    if (!await compatible()) {show("Не удалось проверить совместимость обновления",apply);return;}
+    const waiting=registration.waiting;
+    if (!waiting) return;
+    const result=await ask(waiting,{type:"APPLY_UPDATE"},3600);
+    if (!result?.ok) {show("Закрой другие вкладки Gym и повтори после тренировки",apply);return;}
+    show("Обновление применено. Открыть новую версию",()=>{
+      if (safe()) location.reload();
+      else show("Обновление доступно после тренировки",()=>{if (safe()) location.reload();});
+    });
+  }
+  registration.addEventListener("updatefound",()=>{
+    const worker=registration.installing;
+    worker?.addEventListener("statechange",()=>{
+      if(worker.state==="installed") {offer();publishStatus(); }
+    });
+  });
+  async function publishStatus() {
+    const controlled=navigator.serviceWorker.controller;
+    const status=controlled && await ask(controlled,{type:"GET_CORE_STATUS"});
+    ready(Boolean(status?.ready));
+  }
+  offer();
+  await publishStatus();
+  // The user's explicit action is the only reload path.
+  navigator.serviceWorker.addEventListener("controllerchange",publishStatus);
+  registration.update().catch(()=>{});
+}

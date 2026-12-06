@@ -1,0 +1,10 @@
+{
+  "name": "Gym 0.2.0",
+  "short_name": "Gym",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#111214",
+  "theme_color": "#111214",
+  "lang": "ru"
+}

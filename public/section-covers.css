@@ -1,0 +1,130 @@
+/* Versioned local artwork. Only the visible cover requests an image. */
+.cover-today { --cover-image: none; }
+.cover-workout { --cover-image: none; --cover-position: 64%; }
+.cover-exercises { --cover-image: none; }
+.cover-progress { --cover-image: none; --cover-position: 61%; }
+.cover-history { --cover-image: none; }
+.cover-reports { --cover-image: none; }
+.cover-settings { --cover-image: none; }
+
+.section-cover {
+  --cover-radii: clamp(18px, 1.15vw, 42px);
+  min-width: 0;
+  border: 1px solid #5b4431;
+  border-radius: var(--cover-radii);
+  background-color: #1e1a18;
+  background-image:
+    linear-gradient(90deg, #211b19 0%, #211b19ea 29%, #211b199c 53%, #211b1910 89%),
+    var(--cover-image);
+  background-size: 100% 100%, cover;
+  background-repeat: no-repeat;
+  background-position: center, right var(--cover-position, 53%);
+}
+
+.section-masthead {
+  display: grid;
+  align-content: center;
+  gap: .45em;
+  min-block-size: clamp(105px, 12vw, 255px);
+  padding: clamp(16px, 2.3vw, 94px);
+}
+.section-masthead > :is(.screen-title, .eyebrow, .screen-lead) { margin: 0; }
+.section-masthead .screen-lead {
+  max-width: min(58ch, 76%);
+  color: #e3d5c7;
+  line-height: 1.5;
+}
+.section-masthead :is(.screen-title, .progress-title-row) { min-width: 0; }
+.section-masthead .progress-title-row {
+  flex-wrap: wrap;
+  justify-content: start;
+  column-gap: clamp(14px, 1.4vw, 54px);
+  row-gap: 4px;
+}
+.section-masthead .progress-title-row > span { color: #e3d5c7; }
+.section-cover :is(h1, h2) {
+  word-break: normal;
+  overflow-wrap: break-word;
+  hyphens: none;
+  text-wrap: balance;
+}
+.hero-card.dashboard-start.section-cover {
+  border-color: #765435;
+  background-color: #201a17;
+  background-image:
+    linear-gradient(90deg, #201915 7%, #211a16fa 27%, #201a17b8 49%, #201a1700 83%),
+    linear-gradient(0deg, #151418, #15141820 58%, #15141800),
+    var(--cover-image);
+  background-size: 100% 100%, 100% 100%, cover;
+  background-position: center, center, 72% 44%;
+  background-repeat: no-repeat;
+}
+.dashboard-start.section-cover h2 { max-width: none; }
+.dashboard-start.section-cover .dashboard-plan-action > p { color: #e3d5c7; }
+.workout-topline.section-cover {
+  display: flex;
+  align-items: center;
+  min-block-size: clamp(64px, 5.1vw, 184px);
+  padding: .64em clamp(16px, 1.6vw, 64px);
+}
+.workout-topline.section-cover .screen-title { margin: 0; }
+
+@media (min-width: 901px) {
+  .cover-today { --cover-image: none; }
+  .cover-workout { --cover-image: none; }
+  .cover-exercises { --cover-image: none; }
+  .cover-progress { --cover-image: none; }
+  .cover-history { --cover-image: none; }
+  .cover-reports { --cover-image: none; }
+  .cover-settings { --cover-image: none; }
+  .section-cover {
+    background-image:
+      linear-gradient(90deg, #211b19 16%, #211b19f0 38%, #211b1970 69%, #211b1900),
+      var(--cover-image);
+    background-size: 100% 100%, min(85%, 2700px) auto;
+  }
+  .section-masthead .screen-title { text-align: start; }
+  .workout-topline.section-cover { background-size: 100% 100%, min(75%, 2450px) auto; }
+}
+
+@media (max-width: 600px) {
+  .section-masthead .screen-title { font-size: clamp(30px, 8.2vw, 45px); line-height: 1.04; }
+  .section-masthead .screen-lead { max-width: none; font-size: .9rem; }
+  .section-masthead .progress-title-row { column-gap: 10px; }
+  .section-masthead .progress-title-row > span { flex-shrink: 1; }
+  .hero-card.dashboard-start.section-cover {
+    background-image:
+      linear-gradient(90deg, #211a16f2 4%, #211a16c0 36%, #211a162d 100%),
+      linear-gradient(0deg, #151418 9%, #151418a0 39%, #15141800 78%),
+      var(--cover-image);
+    background-position: center, center, 74% 20%;
+  }
+  .dashboard-start.section-cover h2 { font-size: clamp(28px, 8.3vw, 42px); line-height: 1.06; }
+  .dashboard-start.section-cover .gym-control { background-color: #222127; }
+}
+
+/* Frame the controls and stopwatch by height to keep them recognizable. */
+:is(.cover-reports, .cover-settings) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(108deg, #211b19, #1b1715 64%, #141212);
+}
+:is(.cover-reports, .cover-settings)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  right: 0;
+  height: 124%;
+  aspect-ratio: 3;
+  transform: translateY(-50%);
+  background: var(--cover-image) center / cover no-repeat;
+  mask-image: linear-gradient(90deg, transparent, #000 32%);
+  pointer-events: none;
+}
+
+.cover-settings::before {
+  height: 148%;
+  aspect-ratio: 16 / 9;
+}

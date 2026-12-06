@@ -1,0 +1,32 @@
+.fitness-archive { max-width: 72rem; }
+.fitness-archive .screen-title { font-size: clamp(1.9rem, 4vw, 3.3rem); margin-block: .6rem; }
+.fitness-archive-filters { display: grid; gap: .85rem; margin-block: 1rem; }
+.fitness-archive-switch,
+.fitness-archive-date-controls { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .65rem; }
+.fitness-archive-switch [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.fitness-archive-date-controls label { display: grid; gap: .35rem; min-width: 0; }
+.fitness-archive-date-controls .gym-control { width: 100%; min-width: 0; }
+.fitness-archive-date-controls button { grid-column: 1 / -1; justify-self: start; }
+.fitness-archive-list { list-style: none; padding: 0; display: grid; gap: .65rem; }
+.fitness-archive-entry { display: grid; gap: .5rem; min-width: 0; overflow-wrap: anywhere; }
+.fitness-archive-entry h2,
+.fitness-archive-entry p,
+.fitness-archive-entry dd { margin: 0; }
+.fitness-archive-entry h2 { font-size: 1.08rem; }
+.fitness-archive-entry dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; margin: 0; }
+.fitness-archive-entry dt { color: var(--muted); font-size: .82em; }
+.fitness-archive-entry dd { font-variant-numeric: tabular-nums; }
+.fitness-archive-note { display: grid; gap: .25rem; white-space: pre-wrap; }
+.fitness-archive-reason { color: var(--accent); font-size: .88em; }
+
+.fitness-journal-entries { display: grid; gap: 12px; }
+.fitness-journal-card { padding: clamp(14px, 2vw, 24px); }
+.fitness-journal-card h2, .fitness-journal-card h3 { margin: 0 0 8px; }
+.fitness-journal-card > a { text-decoration: none; overflow-wrap: anywhere; }
+.fitness-journal-rows { display: grid; gap: 8px; list-style: none; margin: 12px 0 0; padding: 0; }
+.fitness-journal-row { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line, #343539); min-width: 0; overflow-wrap: anywhere; }
+.fitness-journal-row dl { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 0; }
+.fitness-journal-row dt, .fitness-journal-row small { color: var(--text-muted, #a7a8ad); }
+.fitness-journal-row dd { margin: 3px 0 0; font-variant-numeric: tabular-nums; }
+.fitness-journal-note { margin: 0; white-space: pre-wrap; }
+.fit-journal-period-note { margin: 0 0 16px; }
