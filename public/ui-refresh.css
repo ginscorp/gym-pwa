@@ -550,7 +550,7 @@ html {
   font-size:min(clamp(1rem, 4.75vw, 1.3rem), 21cqi);
   font-weight:650;
 }
-.workout-clocks.done .rest-readout strong { color:var(--success); }
+.workout-clocks.resting .rest-readout strong { color:var(--success); }
 .clock-actions { display:flex; flex-wrap:wrap; gap:6px; }
 .clock-actions .button { min-height:44px; min-width:44px; padding:0 9px; font-size:.8rem; }
 .clock-actions [data-timer-adjust] { border-color:var(--control-border); }
@@ -787,7 +787,7 @@ html {
   background-image: linear-gradient(110deg, #2d271f, #211f23 56%, #242732);
 }
 .workout-clocks.timer-panel.resting {
-  background-image: linear-gradient(110deg, #3b2b1c, #292421 52%, #242732);
+  background-image: linear-gradient(110deg, #1d362c, #21302a 52%, #242732);
 }
 .rest-dialog.card { --panel-start: #352c24; --panel-mid: #232429; --panel-end: #191b20; }
 .set-save-dock { background-image: linear-gradient(115deg, #c2954c24, transparent 58%, #8f63322b); }

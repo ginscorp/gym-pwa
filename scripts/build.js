@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const {version}=JSON.parse(await readFile(path.join(root,"package.json"),"utf8"));
 const source=path.join(root,"public");
 const dist=path.join(root,"dist");
 const shellRoot = dist;
@@ -46,7 +47,7 @@ const sectionArt = [...files.keys()].filter(name => /^art\/amber-[a-z-]+\.webp$/
 const optional = new Set(["vendor/chart.umd.js", ...sectionArt, ...exerciseMedia]);
 const privateCore=name=>Boolean(typeOf(name)) && !optional.has(name) && !name.startsWith("auth/") && name!=="login.html";
 const builderHash=hash(await readFile(fileURLToPath(import.meta.url)));
-const release=hash(JSON.stringify([builderHash,...[...files].map(([name,data])=>[name,hash(data)])])).slice(0,20);
+const release=hash(JSON.stringify([builderHash,version,...[...files].map(([name,data])=>[name,hash(data)])])).slice(0,20);
 const base="/assets/"+release+"/";
 const sw=files.get("sw.js").toString();
 files.delete("sw.js");
@@ -78,7 +79,7 @@ for (const [name,bytes] of files) {
   }
   if(/\.(?:js|html|webmanifest|css)$/.test(name)) files.set(name,Buffer.from(text));
 }
-const manifest={release,base,core:[],optional:[]};
+const manifest={release,version,base,core:[],optional:[]};
 for(const [name,bytes] of files) {
   const dest=path.join(dist,base.slice(1),name);
   await mkdir(path.dirname(dest),{recursive:true});
@@ -95,4 +96,4 @@ for(const name of ["index.html","manifest.webmanifest","robots.txt",...publicIco
 }
 await writeFile(path.join(shellRoot,"release-manifest.json"),JSON.stringify(manifest,null,2)+"\n");
 await writeFile(path.join(shellRoot,"sw.js"),"const RELEASE = "+JSON.stringify(manifest)+";\n"+sw);
-console.log(`Gym 0.2.0 build ${release}: ${manifest.core.length} core and ${manifest.optional.length} optional resources → ${shellRoot}`);
+console.log(`Gym ${version} build ${release}: ${manifest.core.length} core and ${manifest.optional.length} optional resources → ${shellRoot}`);

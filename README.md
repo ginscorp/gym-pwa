@@ -1,10 +1,10 @@
-# Gym 0.2.0
+# Gym 0.2.1
 
 [Русский](README.ru.md)
 
 ![A local workout journal with templates, set tracking and progress reports.](docs/assets/hero-en.png)
 
-[Start](#start) · [Screenshots](#screenshots) · [Source release](https://github.com/ginscorp/gym-pwa/releases/tag/v0.2.0)
+[Start](#start) · [Screenshots](#screenshots) · [Source release](https://github.com/ginscorp/gym-pwa/releases/tag/v0.2.1)
 
 Gym is a workout journal with templates, sets, history, progress charts and CSV reports. The source release starts with an empty journal and five example exercises. Browser data is kept in IndexedDB and a local SQLite database. The interface is currently in Russian.
 
@@ -12,6 +12,7 @@ Gym is a workout journal with templates, sets, history, progress charts and CSV 
 
 - Start from the included demo template and switch exercises during a workout.
 - Record weights and repetitions, review history, and export reports as CSV.
+- Stop the rest countdown directly from the workout bar. The countdown is green while running and amber when idle.
 - Keep the journal in local SQLite and browser IndexedDB.
 
 ## Start
@@ -28,7 +29,7 @@ This edition includes workout tracking and local analysis. PDF export, the origi
 
 ## Screenshots
 
-Visuals show the real interface using synthetic data.
+The gallery shows Gym 0.2.0 with synthetic data.
 
 <table>
 <tr>

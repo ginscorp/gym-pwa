@@ -863,10 +863,11 @@ function updateAudioStatus() {
 
 function timerPanelMarkup() {
   const timer=state.currentWorkout.timer || {};
-  return `<section class="workout-clocks timer-panel" aria-label="Время тренировки и отдыха">
+  return `<section class="workout-clocks timer-panel${timer.active ? " resting" : timer.done ? " done" : ""}" aria-label="Время тренировки и отдыха">
     <button class="clock-readout rest-readout" id="rest-clock-trigger" type="button" aria-haspopup="dialog" aria-controls="rest-controls" data-open-rest-controls><span id="rest-clock-label">${timer.done?"Отдых закончен":timer.active?"Отдых":"Пресет отдыха"}</span><strong id="timer-clock">${formatTimer(timer.active?timerRemainingSeconds():timer.done?0:defaultRestSeconds())}</strong></button>
     <div class="clock-readout elapsed-readout"><span>Тренировка</span><strong id="workout-elapsed">${formatWorkoutElapsed(workoutElapsedSeconds())}</strong></div>
     <div class="clock-actions"><button class="button secondary" type="button" data-timer-adjust="30" aria-label="Добавить 30 секунд отдыха">+30 с</button>
+      <button class="button secondary" type="button" data-timer-stop ${timer.active ? "" : "hidden"}>Стоп</button>
       <button class="button secondary" type="button" id="open-rest-controls" data-open-rest-controls aria-haspopup="dialog" aria-label="Управление отдыхом">⋯</button>
       <button class="button secondary" type="button" id="finish-workout" data-finish-workout>Завершить</button></div>
     </section>
@@ -875,7 +876,7 @@ function timerPanelMarkup() {
       <div class="timer-controls"><button class="button" type="button" data-timer-preset="${defaultRestSeconds()}" id="start-rest-control">${timer.active?"Заново":"Начать"}</button>
         <button class="button secondary" type="button" data-timer-adjust="30">+30 сек</button>
         <button class="button secondary" type="button" data-timer-adjust="-30">−30 сек</button>
-        <button class="button secondary" type="button" data-timer-stop>Стоп</button></div>
+        <button class="button secondary" type="button" data-timer-stop ${timer.active ? "" : "hidden"}>Стоп</button></div>
       <form id="rest-preset-form" class="rest-preset-form">
         <label for="rest-preset">Отдых по умолчанию, секунд</label>
         <input class="gym-control" id="rest-preset" name="seconds" type="number" inputmode="numeric" min="1" max="3600" value="${defaultRestSeconds()}" required />
@@ -2904,7 +2905,7 @@ function settingsView() {
           </section>
 
           <details class="section card dev-status settings-details"><summary>Сведения и диагностика</summary>
-            <dl><div><dt>Часовой пояс</dt><dd>${escapeHtml(state.settings.timezone || TIMEZONE)}</dd></div><div><dt>Версия</dt><dd>0.2.0</dd></div><div><dt>Единицы</dt><dd>Килограммы</dd></div><div><dt>Версия данных</dt><dd>${escapeHtml(metadata.sourceVersion || "—")}</dd></div></dl>
+            <dl><div><dt>Часовой пояс</dt><dd>${escapeHtml(state.settings.timezone || TIMEZONE)}</dd></div><div><dt>Версия</dt><dd>0.2.1</dd></div><div><dt>Единицы</dt><dd>Килограммы</dd></div><div><dt>Версия данных</dt><dd>${escapeHtml(metadata.sourceVersion || "—")}</dd></div></dl>
 
             <dl>
               <div><dt>IndexedDB</dt><dd class="ok">OK</dd></div>
@@ -3002,7 +3003,9 @@ function wireCommonActions() {
   document.querySelectorAll("[data-timer-adjust]").forEach((button) => {
     button.addEventListener("click", () => adjustRestTimer(Number(button.dataset.timerAdjust)));
   });
-  document.querySelector("[data-timer-stop]")?.addEventListener("click", stopRestTimer);
+  document.querySelectorAll("[data-timer-stop]").forEach((button) => {
+    button.addEventListener("click", () => stopRestTimer().catch(handleError));
+  });
   const controls=document.querySelector("#rest-controls");
   controls?.addEventListener("close",()=>controls.querySelector("#rest-preset-form").reset());
   document.querySelectorAll("[data-open-rest-controls]").forEach(button => button.addEventListener("click", () => controls.showModal()));
@@ -5042,7 +5045,16 @@ function updateTimerClock() {
   write(clock,formatTimer(seconds));
   write(elapsed,formatWorkoutElapsed(workoutElapsedSeconds()));
   write(document.querySelector("#rest-clock-label"),timer.active?"Отдых":timer.done?"Отдых закончен":"Пресет отдыха");
-  write(document.querySelector("#start-rest-control"),timer.active?"Заново":"Начать");
+  const start = document.querySelector("#start-rest-control");
+  write(start,timer.active?"Заново":"Начать");
+  for (const stop of document.querySelectorAll("[data-timer-stop]")) {
+    if (stop.hidden === !timer.active) continue;
+    if (!timer.active && stop === document.activeElement) {
+      const next = stop.closest("dialog") ? start : document.querySelector("#rest-clock-trigger");
+      next?.focus();
+    }
+    stop.hidden = !timer.active;
+  }
   const clocks=document.querySelector(".workout-clocks");
   clocks?.classList.toggle("resting",Boolean(timer.active));
   clocks?.classList.toggle("done",Boolean(timer.done));
