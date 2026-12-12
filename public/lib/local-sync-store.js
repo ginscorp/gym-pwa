@@ -132,6 +132,29 @@ export function stageWrite(entity, value, options = {}) {
         throw new Error("План уже изменился в другой вкладке или на другом устройстве. Открой его заново.");
       }
     }
+    if (options.correction) {
+      // Only a set in the open workout is editable. Compare and enqueue in one IDB transaction.
+      const current = await get(s.current_workout_state, "active");
+      const session = await get(s.sessions, value.session_id);
+      const old = await get(s.sets, value.set_id);
+      const pending = await rows(s.sync_queue);
+      const unsafe = pending.some(op =>
+        (sameEntity(op,"set",value.set_id) || sameEntity(op,"session",value.session_id)) &&
+        (op.action==="delete" || !["queued","request_attempted"].includes(op.phase)));
+      const fields = ["set_id","session_id","exercise_id","set_number","local_time","local_date","local_datetime","recorded_at_utc","timezone"];
+      if (entity!=="set" || !session || session.pending_delete || !old || old.pending_delete || unsafe ||
+          current?.session_id!==value.session_id || current.active_exercise_id!==value.exercise_id ||
+          !/^set_[a-f0-9-]{36}$/.test(value.set_id) || fields.some(key=>old[key]!==value[key]) ||
+          canonicalJson(old)!==canonicalJson(options.correction))
+        throw new Error("Подход уже изменился. Открой его заново и проверь данные.");
+      const siblings = await req(s.sets.index("by_session").getAll(current.session_id));
+      await stage(s,"set",value,"update");
+      const updated = await get(s.sets,value.set_id);
+      const latest = !siblings.some(row => row.exercise_id===value.exercise_id && row.set_number>old.set_number);
+      const workout = latest ? {...current,last_inputs:{...current.last_inputs,[value.exercise_id]:options.inputs}} : current;
+      if (latest) s.current_workout_state.put(workout);
+      return {session,workout,sets:siblings.map(row=>row.set_id===updated.set_id?updated:row),syncQueue:await rows(s.sync_queue)};
+    }
     let savedWorkout=options.workout;
     let activeSession, activeSets;
     if (options.workout && !options.start) {

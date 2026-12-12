@@ -119,11 +119,11 @@ export function createSyncProtocol(db, { applyUpsert, getBootstrap, renumber, uu
     if (!Array.isArray(operations) || operations.length > 1000 ||
       operations.some(op => !op || typeof op.op_id !== "string" || !UUID.test(op.op_id)) ||
       new Set(operations.map(op=>op.op_id)).size !== operations.length) throw new Error("Некорректный список операций");
-    return inTransaction(() => {
+    let step;
+    const response=inTransaction(() => {
       pull?.assertCurrent(expectedPull);
-      const trackSetWrites=pull?.mode==="version" && expectedPull && operations.length &&
-        operations.every(op=>op.entity==="set" && op.action==="create");
-      const changesBefore=trackSetWrites ? countChanges.get().n : null;
+      const from = pull?.remember && expectedPull && operations.length ? pull.version() : null;
+      const changesBefore = from ? countChanges.get().n : null;
       const results = operations.map((op) => {
         const request_hash = hash(op);
         const identity = {op_id:op.op_id,entity_id:op.entity_id,request_hash};
@@ -149,12 +149,25 @@ export function createSyncProtocol(db, { applyUpsert, getBootstrap, renumber, uu
         return full;
       });
       const revision=dataset();
-      // The write lock fences off other writers. Four changes per new set are its insert,
-      // row revision, dataset revision and receipt. Unaccounted trigger writes force a full pull.
-      const complete=trackSetWrites && results.every(result=>result.outcome==="applied") &&
-        revision===expectedPull.dataset_rev+results.length && countChanges.get().n===changesBefore+4*results.length;
-      return {protocol:2,dataset_rev:revision,results,...(complete ? {write_version:pull.version()} : {})};
+      // BEGIN IMMEDIATE fences concurrent writers. Each operation writes a receipt
+      // and the dataset revision. Each row has a write + revision (or tombstone).
+      // Any unaccounted write, including a trigger, breaks the fast path.
+      let writeVersion;
+      if (from && revision===from.dataset_rev+results.length && results.every(r=>r.outcome==="applied")) {
+        const ids=results.flatMap((r,i) => r.tombstones
+          ? [...r.tombstones.map(({entity,entity_id})=>({entity,entity_id})),
+             ...r.changed.map(({record})=>({entity:"set",entity_id:record.set_id}))]
+          : [{entity:operations[i].entity,entity_id:r.entity_id}]);
+        if (countChanges.get().n===changesBefore + 2*(results.length+ids.length)) {
+          const to=pull.version();
+          step={from,to,ids};
+          if (operations.every(op=>op.entity==="set" && op.action==="create")) writeVersion=to;
+        }
+      }
+      return {protocol:2,dataset_rev:revision,results,...(writeVersion ? {write_version:writeVersion} : {})};
     });
+    if (step) pull.remember(step.from,step.to,step.ids);
+    return response;
   }
 
   function legacyError(op) {

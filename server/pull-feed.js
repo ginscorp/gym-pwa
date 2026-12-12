@@ -80,7 +80,25 @@ function requireCurrent(expected, current) {
   throw error;
 }
 
-function createVersionPull(db, readCatalog) {
+function changeReader(db) {
+  const read = Object.fromEntries(sources.slice(0,4).map(([entity,table,key]) => [
+    entity, db.prepare(`SELECT * FROM ${table} WHERE "${key}"=?${entity === "exercise" ? " AND is_active=1 AND exercise_id <> 'ex_triceps_pushdown_ring_handle'" : ""}`)
+  ]));
+  const tombstones = {
+    session: db.prepare("SELECT rev FROM deleted_sessions WHERE session_id=?"),
+    set: db.prepare("SELECT rev FROM deleted_sets WHERE set_id=?")
+  };
+  return ({entity,entity_id}) => {
+    let record = read[entity].get(entity_id) ?? null;
+    const dead = tombstones[entity]?.get(entity_id);
+    if (dead) record = null;
+    if (record && entity === "setting") record = { key:record.key, value:JSON.parse(record.value_json), rev:record.rev };
+    if (record && entity === "exercise") record = withExerciseNames(record);
+    return {entity,id:entity_id,record,rev:record?.rev ?? dead?.rev ?? 0};
+  };
+}
+
+function createVersionPull(db, readCatalog, metadata) {
   // Normal writers on this connection advance dataset_rev in their business transaction.
   // data_version covers commits on other connections, including manual edits of the catalog.
   const readDataVersion = db.prepare("PRAGMA main.data_version");
@@ -121,23 +139,59 @@ function createVersionPull(db, readCatalog) {
     throw error;
   }
 
-  return { mode:"version", version, snapshot, assertCurrent:expected => requireCurrent(expected, version) };
+  // Only ids from proven, committed v2 batches. Any gap (SQL, import, restart,
+  // failed write or eviction) requires the normal authoritative snapshot.
+  const readChange = changeReader(db);
+  const recent = new Map();
+  let total = 0;
+  function remember(from, to, ids) {
+    if (ids.length > limit || from.cursor+1 !== to.cursor || from.catalog_rev !== to.catalog_rev) return;
+    recent.set(from.cursor,{from,to,ids});
+    total += ids.length;
+    while (recent.size > 128 || total > limit) {
+      const oldest = recent.keys().next().value;
+      total -= recent.get(oldest).ids.length;
+      recent.delete(oldest);
+    }
+  }
+  function recentDelta(from) {
+    const fallback = {kind:"snapshot_required"};
+    const to = version();
+    if (!validPullVersion(from) || from.generation !== generation || from.catalog_rev !== to.catalog_rev ||
+        from.cursor >= to.cursor) return fallback;
+    let at = from;
+    const unique = new Map();
+    while (at.cursor < to.cursor) {
+      const step = recent.get(at.cursor);
+      if (!step || !samePullVersion(at,step.from)) return fallback;
+      for (const id of step.ids) unique.set(id.entity + ":" + id.entity_id,id);
+      at = step.to;
+    }
+    if (!samePullVersion(at,to)) return fallback;
+    db.exec("BEGIN DEFERRED");
+    let changes, meta;
+    try {
+      changes = Array.from(unique.values(),readChange);
+      meta = metadata();
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+    if (!samePullVersion(to,version()) || changes.some(row => !row.record && !row.rev)) return fallback;
+    return {kind:"delta",from:recent.get(from.cursor).from,version:to,changes,metadata:meta};
+  }
+  return { mode:"version", version, snapshot, remember, recentDelta, assertCurrent:expected => requireCurrent(expected, version) };
 }
 
 export function createPullFeed(db, { mode, metadata, readCatalog }) {
-  if (mode === "version") return createVersionPull(db, readCatalog);
+  if (mode === "version") return createVersionPull(db, readCatalog, metadata);
   installJournal(db);
   // An epoch is never read from a backup or reused after a process restart.
   const generation = randomUUID();
   const head = db.prepare("SELECT seq,catalog_seq,floor,dataset_rev FROM gym_pull_head CROSS JOIN sync_metadata WHERE gym_pull_head.id=1 AND sync_metadata.id=1");
   const changesSince = db.prepare("SELECT entity,entity_id FROM gym_pull_log WHERE seq > ? ORDER BY seq LIMIT ?");
-  const read = Object.fromEntries(sources.slice(0,4).map(([entity,table,key]) => [
-    entity, db.prepare(`SELECT * FROM ${table} WHERE "${key}"=?${entity === "exercise" ? " AND is_active=1 AND exercise_id <> 'ex_triceps_pushdown_ring_handle'" : ""}`)
-  ]));
-  const tombstones = {
-    session: db.prepare("SELECT rev FROM deleted_sessions WHERE session_id=?"),
-    set: db.prepare("SELECT rev FROM deleted_sets WHERE set_id=?")
-  };
+  const readChange = changeReader(db);
   function version(state = head.get()) {
     if (!state) throw new Error("Gym pull journal is unavailable");
     return { generation, cursor:state.seq, dataset_rev:state.dataset_rev,
@@ -155,14 +209,7 @@ export function createPullFeed(db, { mode, metadata, readCatalog }) {
         const events = changesSince.all(from.cursor,limit + 1);
         if (events.length <= limit && (events.length || samePullVersion(from,to))) {
           const unique = new Map(events.map(row => [JSON.stringify([row.entity,row.entity_id]),row]));
-          const changes = [...unique.values()].map(({entity,entity_id}) => {
-            let record = read[entity].get(entity_id) ?? null;
-            const dead = tombstones[entity]?.get(entity_id);
-            if (dead) record = null;
-            if (record && entity === "setting") record = { key:record.key, value:JSON.parse(record.value_json), rev:record.rev };
-            if (record && entity === "exercise") record = withExerciseNames(record);
-            return {entity,id:entity_id,record,rev:record?.rev ?? dead?.rev ?? 0};
-          });
+          const changes = [...unique.values()].map(readChange);
           body = {kind:"delta", version:to, changes, metadata:metadata()};
         }
       }

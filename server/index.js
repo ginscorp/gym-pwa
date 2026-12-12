@@ -293,7 +293,7 @@ const server = http.createServer(async (request, response) => {
       const fitnessJournal = gymDatabase.fitnessJournal(authSession.username);
       const calculation = calculatedE1rm(authSession.username);
       sendJson(response, 200, { ...gymDatabase.capabilities(),
-        ...(pull ? {pull:{mode:pull.mode,version:pull.version()}} : {}),
+        ...(pull ? {pull:{mode:pull.mode,version:pull.version(),...(pull.recentDelta?{recent:1}:{})}} : {}),
         ...(fitnessArchive ? {fitness_archive_version:fitnessArchive.version} : {}),
         ...(fitnessJournal ? {fitness_journal_version:fitnessJournal.version} : {}),
         ...(calculation ? {calculated_e1rm_version:calculation.version} : {}) });
@@ -329,13 +329,14 @@ const server = http.createServer(async (request, response) => {
 
     if (request.method === "GET" && url.pathname === "/api/v2/changes") {
       if (!catalogClient) { upgrade(); return; }
-      if (gymDatabase.pull?.mode !== "delta") {
+      const recent = gymDatabase.pull?.recentDelta;
+      if (gymDatabase.pull?.mode !== "delta" && !(recent && url.searchParams.has("after"))) {
         sendJson(response, 404, {code:"PULL_UNAVAILABLE"});
         return;
       }
       let expected;
       try { expected = JSON.parse(url.searchParams.get("after")); } catch { /* use a full snapshot */ }
-      const delta = gymDatabase.pull.delta(expected);
+      const delta = recent ? recent(expected) : gymDatabase.pull.delta(expected);
       sendJson(response, delta.kind === "delta" ? 200 : 409, delta);
       return;
     }
@@ -468,7 +469,7 @@ const server = http.createServer(async (request, response) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`Gym 0.2.1 is running at http://${host}:${port}`);
+  console.log(`Gym 0.3.0 is running at http://${host}:${port}`);
 
 });
 

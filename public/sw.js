@@ -42,7 +42,22 @@ async function isWindowSafe(client,challenge) {
     client.postMessage({type:"CHECK_UPDATE_SAFETY",challenge},[channel.port2]);
   });
 }
+let chartCacheRequest;
+function cacheChart() {
+  if (!chartCacheRequest) chartCacheRequest=(async()=>{
+    const item=RELEASE.optional.find(asset=>asset.url.endsWith("/vendor/chart.umd.js"));
+    if (!item) return false;
+    const cache=await caches.open(OPTIONAL);
+    if (!await cache.match(item.url)) await cache.put(item.url,await checkedResponse(item));
+    return true;
+  })().catch(()=>false).finally(()=>{chartCacheRequest=null;});
+  return chartCacheRequest;
+}
 self.addEventListener("message",event=>{
+  if (event.data?.type==="PREPARE_CHART") {
+    event.waitUntil(cacheChart().then(cached=>event.ports[0]?.postMessage({cached,release:RELEASE.release})));
+    return;
+  }
   if(event.data?.type==="GET_CORE_STATUS") {
     event.waitUntil((async()=>{
       const names=await caches.keys();

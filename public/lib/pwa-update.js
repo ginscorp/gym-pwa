@@ -8,17 +8,18 @@ function ask(worker, message, timeout=2500) {
   });
 }
 
-export async function setupPwa({safe,ready,flush,compatible,show}) {
+export async function setupPwa({safe,ready,flush,compatible,show,chartReady}) {
   if (!("serviceWorker" in navigator) || !new URL(import.meta.url).pathname.startsWith("/assets/")) return;
+  let registration;
   navigator.serviceWorker.addEventListener("message",event=>{
     if (event.data?.type==="CHECK_UPDATE_SAFETY") {
       event.ports[0]?.postMessage({challenge:event.data.challenge,safe:safe()});
     }
     if (event.data?.type==="UPDATE_READY") offer();
   });
-  const registration=await navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"});
+  registration=await navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"});
   function offer() {
-    if (navigator.serviceWorker.controller && registration.waiting) show("Доступно обновление",apply);
+    if (navigator.serviceWorker.controller && registration?.waiting) show("Доступно обновление",apply);
   }
   async function apply() {
     if (!safe()) {show("Обновление доступно после тренировки",apply);return;}
@@ -44,8 +45,18 @@ export async function setupPwa({safe,ready,flush,compatible,show}) {
     const status=controlled && await ask(controlled,{type:"GET_CORE_STATUS"});
     ready(Boolean(status?.ready));
   }
+  const warm=async()=>{
+    const {active}=await navigator.serviceWorker.ready;
+    if (!active) return;
+    const result=await ask(active,{type:"PREPARE_CHART"},12000);
+    chartReady?.(!!result?.cached && new URL(import.meta.url).pathname.startsWith("/assets/"+result.release+"/"));
+  };
+  const prepare=()=>warm().catch(()=>chartReady?.(false));
   offer();
   await publishStatus();
+  prepare();
+  window.addEventListener("online",prepare);
+  navigator.serviceWorker.addEventListener("controllerchange",prepare);
   // The user's explicit action is the only reload path.
   navigator.serviceWorker.addEventListener("controllerchange",publishStatus);
   registration.update().catch(()=>{});

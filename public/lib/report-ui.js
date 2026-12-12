@@ -217,21 +217,43 @@ export function downloadBlob(blob, filename) {
   setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 
+function arrangeReportTools() {
+  const panel=document.querySelector(".report-period");
+  if (!panel) return;
+  const previous=document.querySelector(".report-more");
+  if (matchMedia("(min-width: 1100px)").matches) {
+    if (previous) {
+      panel.append(previous.querySelector("form"));
+      previous.replaceWith(previous.querySelector(".report-export"));
+    }
+  } else if (!previous) {
+    const group=document.createElement("details");
+    group.className="quick-tool report-more";
+    group.innerHTML="<summary>Свои даты и экспорт</summary>";
+    group.open=Boolean(ui.toolsOpen);
+    group.append(panel.querySelector("form"),document.querySelector(".report-export"));
+    panel.after(group);
+    group.addEventListener("toggle",()=>{ if (group.isConnected) ui.toolsOpen=group.open; });
+  }
+}
+if (typeof matchMedia!=="undefined") matchMedia("(min-width: 1100px)").addEventListener("change",arrangeReportTools);
+
 export function wireReports({ state, today, rerender, saveSetting, reload, sync, toast, error }) {
+  arrangeReportTools();
   document.querySelectorAll('[data-report-anchor]').forEach(a=>a.addEventListener('click',event=>{event.preventDefault();document.querySelector(a.getAttribute('href'))?.scrollIntoView({behavior:'smooth',block:'start'});}));
   document.querySelectorAll('[data-report-preset]').forEach(button=>button.addEventListener('click',()=>{
-    ui.preset=button.dataset.reportPreset;
+    ui.toolsOpen=false;ui.preset=button.dataset.reportPreset;
     if(ui.preset==='week') ui.range={startDate:weeklyGoal([],today,null).startDate,endDate:today};
     else if(ui.preset==='month') ui.range={startDate:`${today.slice(0,7)}-01`,endDate:today};
     else {const end=shiftDate(`${today.slice(0,7)}-01`,-1);ui.range={startDate:`${end.slice(0,7)}-01`,endDate:end};}
     rerender();
   }));
-  document.querySelector('#report-range-form')?.addEventListener('submit',event=>{event.preventDefault();try {const form=new FormData(event.currentTarget);ui.range=validateRange({startDate:form.get('start'),endDate:form.get('end')},today);ui.preset='custom';rerender();}catch(e){error(e);}});
+  document.querySelector('#report-range-form')?.addEventListener('submit',event=>{event.preventDefault();try {const form=new FormData(event.currentTarget);ui.range=validateRange({startDate:form.get('start'),endDate:form.get('end')},today);ui.preset='custom';ui.toolsOpen=false;rerender();}catch(e){error(e);}});
   const currentDraft=()=>({...draftReport,comment:document.querySelector('#report-comment')?.value ?? draftReport.comment});
   document.querySelector('#report-csv')?.addEventListener('click',()=>downloadBlob(new Blob([reportCsv(currentDraft())],{type:'text/csv;charset=utf-8'}),`gins-gym-${draftReport.range.startDate}-${draftReport.range.endDate}.csv`));
   document.querySelector('#save-report-form')?.addEventListener('submit',async event=>{
     event.preventDefault();const button=event.currentTarget.querySelector('button');button.disabled=true;
-    try {const id=REPORT_PREFIX+crypto.randomUUID();const report={...currentDraft(),id,createdAt:new Date().toISOString()};if(new TextEncoder().encode(JSON.stringify(report)).length>600000)throw new Error('Для сохранения выбери более короткий период. PDF и CSV доступны.');await saveSetting(id,report);ui.comment='';await reload();location.hash=`#/reports/${id}`;rerender();toast('Отчёт сохранён');sync().catch(error);}catch(e){button.disabled=false;error(e);}
+    try {const id=REPORT_PREFIX+crypto.randomUUID();const report={...currentDraft(),id,createdAt:new Date().toISOString()};if(new TextEncoder().encode(JSON.stringify(report)).length>600000)throw new Error('Для сохранения выбери более короткий период. Доступна выгрузка CSV.');await saveSetting(id,report);ui.comment='';await reload();location.hash=`#/reports/${id}`;rerender();toast('Отчёт сохранён');sync().catch(error);}catch(e){button.disabled=false;error(e);}
   });
 }
 

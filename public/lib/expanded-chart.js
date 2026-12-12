@@ -1,3 +1,4 @@
+import { volumeScale } from "./volume-scale.js";
 const HOUR = 60 * 60 * 1000;
 const ZOOM = 1.5;
 const MOVE_THRESHOLD = 6;
@@ -176,12 +177,19 @@ export function openExpandedChart({ exercise, metric, emptyMessage, chart, resum
   const range = dialog.querySelector("[data-expanded-range]");
   const points = chart.dataset.data.map(point => ({ ...point }));
   const isLine = chart.type === "line";
+  const isBar = chart.type === "bar";
+  let scale;
+  const optionsX={...chart.axisX,...viewport.range};
+  const optionsY={...chart.axisY,...(isBar?{}:chart.y)};
+  if (isBar) { delete optionsY.max; optionsY.min=0; }
+  const alternativesLabel=isBar?"Тренировки за день":"Тренировки с этим значением в тот же день";
   const periodControls = [...dialog.querySelectorAll("[data-chart-months]")];
   let period = resume ? resume.period : "0";
   let chosen;
   const selection = dialog.querySelector("[data-chart-selection]");
   const instructions = dialog.querySelector("#expanded-chart-instructions");
   const alternatives = dialog.querySelector("[data-chart-alternatives]");
+  alternatives.parentElement.firstChild.textContent=alternativesLabel;
   const sets = dialog.querySelector("[data-chart-sets]");
   const pick = point => {
     chosen = point;
@@ -191,7 +199,7 @@ export function openExpandedChart({ exercise, metric, emptyMessage, chart, resum
     dialog.querySelector("#expanded-point-title").textContent = point.title;
     dialog.querySelector("[data-chart-value]").textContent = metric + " · " + point.valueLabel;
     const {min,max} = viewport.range;
-    const matching = points.filter(item => item.date === point.date && item.y === point.y && item.x >= min && item.x <= max);
+    const matching = points.filter(item => item.date === point.date && (isBar || item.y === point.y) && item.x >= min && item.x <= max);
     alternatives.replaceChildren(...matching.map(item => new Option(item.title, item.sessionId)));
     alternatives.value = point.sessionId;
     alternatives.parentElement.hidden = matching.length < 2;
@@ -203,12 +211,12 @@ export function openExpandedChart({ exercise, metric, emptyMessage, chart, resum
     }));
   };
   dialog.querySelector("[data-chart-open-session]").addEventListener("click", () => {
-    if (!chosen) return;
+    if (!chosen?.sessionId) return;
     navigating = true;
     dialog.close();
     onOpen(chosen.sessionId, { range: viewport.range, period, sessionId: chosen.sessionId, setsOpen: sets.open });
   }, { signal });
-  pick(points.find(point => point.sessionId === resume?.sessionId));
+  pick(points.find(point => point.sessionId && point.sessionId === resume?.sessionId));
   if (chosen) {
     sets.open = !!resume.setsOpen;
     dialog.querySelector("[data-chart-open-session]").focus({ preventScroll: true });
@@ -228,8 +236,10 @@ export function openExpandedChart({ exercise, metric, emptyMessage, chart, resum
         responsive: true, maintainAspectRatio: false, animation: false,
         events: ["mousemove", "mouseout"],
         interaction: { mode: "nearest", intersect: true },
-        scales: { x: { ...chart.axisX, ...viewport.range }, y: { ...chart.axisY, ...chart.y } },
-        plugins: { legend: { display: false }, tooltip: chart.tooltip },
+        scales: { x: optionsX, y: optionsY },
+        plugins: { legend: { display: false }, tooltip: isBar?{...chart.tooltip,callbacks:{
+          title:items=>items[0]?.raw?.title??"",label:item=>metric+" · "+item.raw.valueLabel
+        }}:chart.tooltip },
       },
     });
   } catch (error) {
@@ -240,7 +250,17 @@ export function openExpandedChart({ exercise, metric, emptyMessage, chart, resum
   const paint = () => {
     Object.assign(instance.options.scales.x, viewport.range);
     const { min, max } = viewport.range;
-    range.textContent = date.format(min) + " — " + date.format(max);
+    if (isBar) {
+      scale=volumeScale(points,viewport.range,chart.metricKey,instance.chartArea.right-instance.chartArea.left);
+      Object.assign(instance.data.datasets[0],{data:scale.data,barThickness:scale.thickness});
+      dialog.querySelector("[data-expanded-metric]").textContent=metric+" "+scale.label;
+      instructions.textContent=!scale.data.length?"Нет записей в этом интервале.":scale.unit==="session"?
+        "Выбери тренировку. Стрелки переключают тренировки.":"Выбери столбец, чтобы открыть период. Стрелки переключают тренировки.";
+    }
+    const stamp = time => max-min>86400000
+      ? new Date(time+10800000).toISOString().slice(0,10).split("-").reverse().join(".")
+      : date.format(time);
+    range.textContent = stamp(min) + " — " + stamp(max);
     zoomIn.disabled = !viewport.canZoomIn;
     zoomOut.disabled = reset.disabled = !viewport.canZoomOut;
     periodControls.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.chartMonths === period)));
@@ -279,7 +299,16 @@ export function openExpandedChart({ exercise, metric, emptyMessage, chart, resum
   signal.addEventListener("abort", () => cancelAnimationFrame(pending), { once: true });
   const choose = point => { pick(point); instance.update("none"); };
   alternatives.addEventListener("change", () => choose(points.find(point => point.sessionId === alternatives.value)), { signal });
-  bindPlot(canvas, instance, viewport, schedulePaint, index => choose(points[index]), signal);
+  bindPlot(canvas, instance, viewport, schedulePaint, index => {
+    const point=instance.data.datasets[0].data[index];
+    if (!point) return;
+    if (point.interval) {
+      period=null;
+      pick(undefined);
+      viewport.select(...point.interval);
+      paint();
+    } else choose(point);
+  }, signal);
   canvas.addEventListener("keydown", event => {
     const direction = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (!direction) return;

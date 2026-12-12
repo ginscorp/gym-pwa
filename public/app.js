@@ -1,3 +1,5 @@
+import { volumeScale } from "./lib/volume-scale.js";
+import { VERSION } from "./config/version.js";
 import { archiveView, createFitnessArchive, wireArchiveView } from "./lib/fitness-archive.js";
 import { createFitnessJournal, coverageForDisplay, dayOnlyGroups, fitnessJournalCounts, fitnessRowsMarkup, historicalTimingText, monthsWithJournal, rowsForPeriod } from "./lib/fitness-journal.js";
 import { CALCULATED_E1RM_FORMULA, calculatedE1rmSeries, validCalculatedRows } from "./lib/calculated-e1rm.js";
@@ -696,7 +698,29 @@ function connectionMarkup() {
   const detail=pending.length ? `${pending.length} в очереди синхронизации` : label;
   return `<a class="connection ${saved?"online":""}" href="#/settings" title="${escapeHtml(detail)}" role="status"><span class="connection-dot" aria-hidden="true"></span><span>${label}</span></a>`;
 }
+function trainingSyncLabel() {
+  if (state.syncQueue.some(op=>op.phase==="blocked") || apiStatus==="blocked") return "Конфликт · проверь настройки";
+  if (apiStatus==="needs_auth") return "Для отправки нужен вход";
+  if (apiStatus==="upgrade") return "Для отправки нужно обновление";
+  if (state.syncQueue.length) return navigator.onLine && apiStatus==="syncing" ? "Отправляем…" : "На устройстве · ждет отправки";
+  return navigator.onLine && apiStatus==="ok" ? "Синхронизировано" : "На устройстве";
+}
+function recentSetMarkup(sets) {
+  const set=sets.find(row=>row.set_id===lastSavedSet?.setId);
+  const recent=set && Date.now()-lastSavedSet.at<12000 && canCorrect(set);
+  return `<div class="recent-set" ${recent || state.syncQueue.length?"":"hidden"}>
+    ${recent?`<div><strong>✓ №${set.set_number} · ${loadPresentation(set).text} × ${set.reps}</strong>
+      <span class="small" data-training-sync role="status">${trainingSyncLabel()}</span></div>
+      <button class="button secondary" type="button" data-correct-set="${set.set_id}">Исправить</button>`:
+    `<a class="small" href="#/settings" data-training-sync role="status">${trainingSyncLabel()}</a>`}
+  </div>`;
+}
 function refreshConnection() {
+  const status=document.querySelector("[data-training-sync]");
+  if (status) {
+    status.textContent=trainingSyncLabel();
+    if (status.matches("a")) status.parentElement.hidden=!state.syncQueue.length;
+  }
   const markup = connectionMarkup();
   for (const element of document.querySelectorAll(".header-actions .connection,.workout-sheet .connection")) {
     if (element.outerHTML === markup) continue;
@@ -924,6 +948,11 @@ function scheduleDraft() {
 
 function captureJournalState() {
   const dateInput = document.querySelector("#journal-day");
+  const tools=document.querySelector(".journal-picker");
+  if (tools) {
+    journalUi.dateOpen=tools.open;
+    if (!wideJournal.matches) journalUi.compareOpen=!!document.querySelector(".journal-compare[open]");
+  }
   if (dateInput) journalUi.day = dateInput.value;
   document.querySelectorAll(".journal-month[data-month]").forEach((month) => {
     journalUi.openMonths[month.open ? "add" : "delete"](month.dataset.month);
@@ -1058,8 +1087,38 @@ function render() {
   updateKeyboardInset();
 }
 
+// Include only completed sessions in the two matching 28-day windows.
+function dashboardRhythm(today, sessions, plan) {
+  const since=days => new Date(Date.parse(today+"T00:00:00Z")-days*86400000).toISOString().slice(0,10);
+  const start=since(27), previous=since(55);
+  const dates=new Set(), before=new Set();
+  const groups=new Set(plan.map(ex=>exerciseCatalogGroup(ex.exercise_id)));
+  const last=new Map();
+  let count=0;
+  for (const session of sessions) {
+    const day=session.local_date;
+    if (day>today || day<previous || isLegacyFitnessPoint(session)) continue;
+    const rows=setsForSession(session.session_id).filter(set=>!set.pending_delete);
+    if (!rows.length) continue;
+    if (day<start) { before.add(day); continue; }
+    dates.add(day);
+    count++;
+    for (const row of rows) {
+      const group=exerciseCatalogGroup(row.exercise_id);
+      if (group && groups.has(group) && (!last.has(group) || last.get(group).local_date<day)) last.set(group,session);
+    }
+  }
+  if (!count) return "";
+  return `<details class="week-insights">
+    <summary>За 4 недели · ${count} ${workoutNoun(count)}</summary>
+    <p>${dates.size} ${russianPlural(dates.size,"день с подходами","дня с подходами","дней с подходами")}${before.size?" · за предыдущие 4 недели — "+before.size:""}</p>
+    ${last.size ? `<span class="small subtle">Группы из плана · последнее занятие</span>
+      ${[...last].map(([group,row])=>`<a href="#/session/${encodeURIComponent(row.session_id)}"><span>${escapeHtml(group)}</span><strong>${escapeHtml(formatDate(row.local_date))} ↗</strong></a>`).join("")}`:""}
+  </details>`;
+}
+
 function dashboardView() {
-  const sessions = state.sessions.filter((session) => session.session_id !== state.currentWorkout?.session_id);
+  const sessions = state.sessions.filter(session => !session.pending_delete && session.session_id !== state.currentWorkout?.session_id);
   const latest = sessions[0];
   const earlierSessions = sessions.slice(1, 4);
   const latestSummary = latest ? sessionSummary(latest.session_id) : null;
@@ -1103,8 +1162,9 @@ function dashboardView() {
           <div class="week-strip">${week.map((day) => {
             const href = weekDayHref(day);
             const tag = href ? "a" : "div";
-            return `<${tag} class="week-day ${day.today ? "today" : ""} ${day.sessions.length ? "trained" : ""} ${day.future ? "future" : ""}" ${href ? `href="${href}"` : ""} aria-label="${formatDate(day.date)}: ${day.sessions.length} ${workoutNoun(day.sessions.length)}${day.today ? ", сегодня" : ""}${href ? ", открыть в календаре" : ""}"><span>${day.label}</span><strong>${day.sessions.length ? uiIcon("check") : day.day}</strong></${tag}>`;
+            return `<${tag} class="week-day ${day.today ? "today" : ""} ${day.sessions.length ? "trained" : ""} ${day.future ? "future" : ""}" ${href ? `href="${href}"` : ""} aria-label="${formatDate(day.date)}: ${day.sessions.length} ${workoutNoun(day.sessions.length)}${day.today ? ", сегодня" : ""}${href ? ", открыть в календаре" : ""}"><span>${day.label}</span><strong>${day.sessions.length>1 ? `<span class="day-count">${day.sessions.length}</span>` : day.sessions.length ? uiIcon("check") : day.day}</strong></${tag}>`;
           }).join("")}</div>
+          ${dashboardRhythm(today,sessions,planExercises)}
         </section>
         <section class="card dashboard-latest">
           <div class="section-heading"><h2>Последняя тренировка</h2>${latest ? `<a class="text-link" href="#/session/${latest.session_id}">Открыть ${uiIcon("arrow")}</a>` : ""}</div>
@@ -1224,11 +1284,19 @@ function calendarChartData(points, datasets) {
 }
 
 function calendarChartAxis(range) {
-  const {min,max,format}=chartAxisDates(range);
+  const {min,max}=chartAxisDates(range);
   return {
-    type:"linear", min, max,
+    type:"linear", min, max, offset:false,
     grid:{display:false},
-    ticks:{color:"#a7a9b0",font:responsiveChartFont,maxRotation:0,maxTicksLimit:6,callback:format},
+    ticks:{color:"#a7a9b0",font:responsiveChartFont,maxRotation:0, count:5, maxTicksLimit:5,
+      callback(value) {
+        const days=(this.max-this.min)/86400000;
+        const iso=new Date(+value+10800000).toISOString();
+        if (days>=1825) return iso.slice(0,4);
+        if (days>366) return iso.slice(5,7)+"."+iso.slice(2,4);
+        if (days>1) return iso.slice(8,10)+"."+iso.slice(5,7);
+        return iso.slice(11,16);
+      }},
     border:{color:"#35373c"}
   };
 }
@@ -1253,14 +1321,25 @@ function strengthReading(point) {
   return `${formatNumber(point.e1rm)} кг${point.e1rmBasis ? " " + point.e1rmBasis : " · база не указана"}`;
 }
 
+let deferredTable;
 function chartDataMarkup(points, columns, sectionName) {
   if (!points.length) return "";
+  deferredTable=()=>chartTableBody(points,columns,sectionName);
+  return `<details class="chart-data" ${chartTableOpen?"open":""}><summary>Данные графика</summary>${chartTableOpen?deferredTable():""}</details>`;
+}
+app.addEventListener("toggle",event=>{
+  const details=event.target;
+  if (!details.matches?.(".chart-data") || !details.isConnected) return;
+  chartTableOpen=details.open;
+  if (chartTableOpen && !details.querySelector("table") && deferredTable) details.insertAdjacentHTML("beforeend",deferredTable());
+},true);
+function chartTableBody(points, columns, sectionName) {
+  if (!points.length) return "";
   const labels=chartSessionLabels(points);
-  return `<details class="chart-data" ${chartTableOpen?"open":""}><summary>Данные графика</summary>
-    <div class="chart-data-scroll" tabindex="0" role="region" aria-label="${escapeHtml(sectionName)}">
+  return `<div class="chart-data-scroll" tabindex="0" role="region" aria-label="${escapeHtml(sectionName)}">
     <table><thead><tr><th scope="col">Дата и время</th>${columns.map(column=>`<th scope="col">${escapeHtml(column[0])}</th>`).join("")}</tr></thead>
     <tbody>${points.map((point,index)=>`<tr><th scope="row"><a href="#/session/${encodeURIComponent(point.sessionId)}">${escapeHtml(labels[index])}</a></th>${columns.map(column=>`<td>${escapeHtml(column[1](point))}</td>`).join("")}</tr>`).join("")}</tbody></table>
-    </div></details>`;
+    </div>`;
 }
 let chartRequest;
 function needChart(canvas, callback) {
@@ -1507,7 +1586,7 @@ function exerciseDetailView(exerciseId) {
       </header>
 
       <section class="section">
-        <div class="stats-grid">
+        <div class="stats-grid exercise-kpis">
           <div class="metric"><strong>${formatNumber(summary.bestWeight)}</strong><span>лучший вес, кг</span></div>
           <div class="metric"><strong>${summary.bestOneRepMax == null ? "—" : formatNumber(summary.bestOneRepMax)}</strong><span>${escapeHtml(e1rmLabel)}</span></div>
           <div class="metric"><strong>${formatNumber(summary.totalVolume)}</strong><span>объём, кг</span></div>
@@ -1522,7 +1601,7 @@ function exerciseDetailView(exerciseId) {
               <div class="card">
                 <div class="row-between">
                   <div>
-                    <h3>${formatNumber(bestSet.weight_effective_kg)} кг × ${bestSet.reps}</h3>
+                    <h3>${loadPresentation(bestSet).text} × ${bestSet.reps}</h3>${loadPresentation(bestSet).detail?`<p>${loadPresentation(bestSet).detail}</p>`:""}
                     <p>${formatDate(bestSet.local_date)} · e1RM ${formatNumber(best.estimate)} кг${basis ? ` ${escapeHtml(basis)}` : ""}</p>
                   </div>
                   <span class="status-badge">${formatNumber(bestSet.volume_kg)} кг</span>
@@ -1560,8 +1639,11 @@ function exerciseDetailView(exerciseId) {
 }
 
 function seriesText(sets) {
-  return orderExerciseSets(sets)
-    .map(set => `${formatNumber(set.weight_effective_kg)} × ${set.reps}`).join(" · ");
+  return orderExerciseSets(sets).map(set => {
+    const load=loadPresentation(set);
+    const weight=load.detail ? load.text : Number.isFinite(set.weight_effective_kg)?formatNumber(set.weight_effective_kg):"—";
+    return weight+" × "+set.reps;
+  }).join(" · ");
 }
 
 function workingSeriesMarkup(sets, warmups) {
@@ -1574,7 +1656,24 @@ function workingSeriesMarkup(sets, warmups) {
   </div>`;
 }
 
+function loadPresentation(set) {
+  const profile = exerciseMetricProfile(set.exercise_id);
+  const own = set.weight_input_kg, total=set.weight_effective_kg;
+  const plain = {text:Number.isFinite(total) ? formatNumber(total)+" кг" : "—", detail:""};
+  if (!Number.isFinite(own) || !Number.isFinite(total) || effectiveWeight(own,profile.displayMultiplier)!==total) return plain;
+  const single = profile.weightUnit === "dumbbell";
+  if (!single && profile.displayMultiplier!==2) return plain;
+  const basis = single ? "на гантель" : "на сторону";
+  return {text:displayDecimalInput(own)+" кг "+basis,detail:formatNumber(effectiveWeight(own,2))+" кг суммарно"};
+}
+function canCorrect(set) {
+  return set && !set.pending_delete && state.currentWorkout?.session_id===set.session_id &&
+    state.currentWorkout.active_exercise_id===set.exercise_id && /^set_[a-f0-9-]{36}$/.test(set.set_id) &&
+    !state.syncQueue.some(op=>op.entity_id===set.set_id && (op.action==="delete" || op.phase==="blocked"));
+}
+
 function setRowMarkup(set, showExercise = false, copyable = false, sequence = null, linked = false, warmups) {
+  const load=loadPresentation(set);
   const recordedTime = historicalTimingText(fitnessJournal.historicalSeconds("s",set.set_id));
   const exercise = exerciseById(set.exercise_id);
   const kind = (warmups ?? classifyWarmups(state.sets, state.sessions)).get(set);
@@ -1584,7 +1683,8 @@ function setRowMarkup(set, showExercise = false, copyable = false, sequence = nu
     <div class="set-row"${linked ? ' data-linked-report-set tabindex="-1"' : ''}>
       <span class="set-number">${escapeHtml(sequence ?? set.set_number ?? "—")}</span>
       ${copyable ? `<button class="set-main set-copy" type="button" aria-label="Подставить сегодняшний подход ${escapeHtml(set.set_number)} в форму" data-copy-set-number="${escapeHtml(set.set_number)}" data-copy-weight="${escapeHtml(set.weight_input_kg ?? set.weight_effective_kg)}" data-copy-reps="${escapeHtml(set.reps)}" data-copy-comment="${escapeHtml(set.comment || "")}">` : '<div class="set-main">'}
-        <strong>${showExercise ? `${escapeHtml(exercise?.exercise_name_ru || set.exercise_id)} · ` : ""}${legacy ? `Повторы: ${escapeHtml(set.reps)}` : `${formatNumber(set.weight_effective_kg)} кг × ${escapeHtml(set.reps)}`}</strong>
+        <strong>${showExercise ? `${escapeHtml(exercise?.exercise_name_ru || set.exercise_id)} · ` : ""}${legacy ? `Повторы: ${escapeHtml(set.reps)}` : `${load.text} × ${escapeHtml(set.reps)}`}</strong>
+        ${!legacy && load.detail?`<span class="load-total">${load.detail}</span>`:""}
         <span>${escapeHtml(set.local_time)}${set.comment ? ` · ${escapeHtml(displaySetComment(set.comment))}` : ""}</span>
         ${recordedTime ? `<span class="set-source-number" data-historical-timing>Время в записи: ${recordedTime}</span>` : ""}
         ${sequence !== null ? `<span class="set-source-number">Исходный № ${escapeHtml(set.set_number ?? "—")}</span>` : ""}
@@ -1593,6 +1693,7 @@ function setRowMarkup(set, showExercise = false, copyable = false, sequence = nu
       ${copyable ? '</button>' : '</div>'}
       <div class="set-row-actions">
         <span class="set-volume">${legacy ? "—" : `${formatNumber(set.volume_kg)} кг`}</span>
+        ${copyable && canCorrect(set) ? `<button type="button" class="correct-set" data-correct-set="${set.set_id}" aria-label="Исправить подход ${set.set_number}">Исправить</button>` : ""}
         <button class="set-delete" type="button" data-delete-set="${escapeHtml(set.set_id)}" aria-label="${set.pending_delete ? "Проверяем результат удаления" : "Удалить подход"}" ${set.pending_delete ? "disabled" : ""}>${set.pending_delete ? "Проверяем…" : "Удалить"}</button>
       </div>
     </div>
@@ -1845,14 +1946,18 @@ function activeWorkoutView() {
     : previousSets.find(set => Number(set.set_number) === number)) || previous;
   const setupNote = state.settings[exerciseSetupKey(activeExercise.exercise_id)];
   const weightLabel = allowTotalLoad ? leverWeightLabel(totalLoad) : activeConfig.weight_input_label || (activeExercise.exercise_id === "ex_dumbbell_hammer_curl" ? "Вес гантели, кг" : activeMetricProfile.displayMultiplier === 2 ? "Вес на сторону, кг" : "Вес, кг");
-  const saved = lastSavedSet && lastSavedSet.exerciseId === activeExercise.exercise_id && lastSavedSet.sessionId === workout.session_id && Date.now() - lastSavedSet.at < 6000;
+  const currentIndex = selectedExercises.findIndex(item => item.exercise_id === activeExercise.exercise_id);
+  const nextExercise = selectedExercises[currentIndex + 1];
+  const saved = lastSavedSet && exerciseSets.some(s=>s.set_id===lastSavedSet.setId) && lastSavedSet.exerciseId === activeExercise.exercise_id && lastSavedSet.sessionId === workout.session_id && Date.now() - lastSavedSet.at < 6000;
   return `<section class="screen workout-screen active-workout-screen">
     <div class="workout-topline section-cover cover-workout"><h1 class="screen-title">${escapeHtml(workout.template_name || "Тренировка")}</h1></div>
     <div class="workout-layout">
       <div class="workout-main-column">
       <div class="workout-entry-column">
       <section class="section workout-panel workout-exercise-select">
-        <div class="section-heading"><span class="eyebrow">${escapeHtml(exerciseCatalogGroup(activeExercise.exercise_id))} · ${selectedExercises.findIndex((item) => item.exercise_id === activeExercise.exercise_id) + 1} из ${selectedExercises.length}</span><div class="exercise-header-actions"><select class="gym-control" id="active-exercise" aria-label="Сменить упражнение"><option value="" disabled selected>Сменить</option>${selectedExercises.map((exercise) => `<option value="${exercise.exercise_id}">${escapeHtml(exercise.exercise_name_ru)}</option>`).join("")}</select><button id="open-exercise-actions" class="button secondary workout-icon-button" type="button" aria-label="Действия упражнения" aria-haspopup="dialog">⋯</button></div></div>
+        <div class="section-heading"><span class="eyebrow">${escapeHtml(exerciseCatalogGroup(activeExercise.exercise_id))} · ${currentIndex + 1} из ${selectedExercises.length}</span><div class="exercise-header-actions"><select class="gym-control" id="active-exercise" aria-label="Сменить упражнение"><option value="" disabled selected>Сменить</option>
+          ${nextExercise ? `<option value="${escapeHtml(nextExercise.exercise_id)}">Далее · ${escapeHtml(nextExercise.exercise_name_ru)}</option>` : ""}
+          ${selectedExercises.filter(item=>item!==nextExercise).map(exercise => `<option value="${escapeHtml(exercise.exercise_id)}">${escapeHtml(exercise.exercise_name_ru)}</option>`).join("")}</select><button id="open-exercise-actions" class="button secondary workout-icon-button" type="button" aria-label="Действия упражнения" aria-haspopup="dialog">⋯</button></div></div>
         <div class="active-exercise-intro">
           ${exerciseMediaMarkup(activeExercise, true)}
           <div>
@@ -1867,6 +1972,7 @@ function activeWorkoutView() {
           <p>${seriesText(workingSets(previousSets, warmups))} <span class="small subtle">кг × повторы</span></p>
         </details>` : ""}
       </section>
+      ${recentSetMarkup(exerciseSets)}
       <form class="section workout-panel set-entry" id="add-set-form" data-draft-key="${escapeHtml(draftKey)}">
         <div class="section-heading"><h2>Подход ${number}</h2><span class="small subtle">${exerciseSets.length ? `${exerciseSets.length} уже записано` : "Начнём с первого"}</span></div>
         ${allowTotalLoad ? `<label class="analytics-select weight-basis-control">Как записать вес
@@ -2153,6 +2259,11 @@ function calendarComparisonMarkup(workingOnly = false, includeJournal = false) {
   </section>`;
 }
 
+const wideJournal=matchMedia("(min-width: 1150px)");
+wideJournal.addEventListener("change",()=>{
+  const details=document.querySelector(".journal-compare");
+  if (details) details.open=wideJournal.matches || !!journalUi.compareOpen;
+});
 function historyView() {
   const today = nowInMoscow().date;
   const minimum = [...state.sessions.map(session=>session.local_date),...fitnessRows().map(row=>row.day)].sort()[0] || today;
@@ -2163,18 +2274,28 @@ function historyView() {
   const months = monthsWithJournal(monthlyHistory(sessions, state.sets),historical);
   const counts = fitnessJournalCounts(historical,months.reduce((sum,month)=>sum+month.sets,0));
   const shown = months.slice(0, journalUi.monthsVisible);
+  if (shown.length && journalUi.initialMonth!==journalUi.period) {
+    journalUi.openMonths.add(shown[0].month);
+    journalUi.initialMonth=journalUi.period;
+  }
   return `<section class="screen history-screen journal-screen">
     ${progressHeader("history", `${sessions.length} ${workoutNoun(sessions.length)}`)}
     <div class="journal-layout">
-    ${calendarComparisonMarkup(false,true)}
     <div class="journal-entries">
+    <div class="section journal-toolbar"><label for="journal-period">Период</label><select id="journal-period">${ANALYTICS_PERIODS.map((period) => `<option value="${period.id}" ${journalUi.period === period.id ? "selected" : ""}>${period.id === "all" ? "За всё время" : period.label}</option>`).join("")}</select><span class="small subtle">${chartDateRange(range)}</span></div>
     ${!fitnessJournal.visible && fitnessArchive.visible ? '<a class="text-button section" href="#/archive">Исторические записи</a>' : ""}
     ${fitnessJournal.visible ? `<p class="small subtle fit-journal-period-note" data-journal-visible-records="${counts.total}">${fitnessCountsLabel(counts)} · исторических записей: ${historical.length}</p>
+      ` : ""}
+    <div class="journal-controls">
+      <details class="quick-tool journal-picker" ${journalUi.dateOpen?"open":""}><summary>Перейти к дате</summary>
       <form class="date-range-form" id="journal-date-form">
         <label for="journal-day">Дата в журнале<span class="date-range-control"><input id="journal-day" name="day" type="date" value="${escapeHtml(journalUi.day)}" min="${minimum}" max="${today}" required></span></label>
         <button class="button secondary" type="submit">Открыть дату</button>
-      </form>` : ""}
-    <div class="section journal-toolbar"><label for="journal-period">Период</label><select id="journal-period">${ANALYTICS_PERIODS.map((period) => `<option value="${period.id}" ${journalUi.period === period.id ? "selected" : ""}>${period.id === "all" ? "За всё время" : period.label}</option>`).join("")}</select><span class="small subtle">${formatDate(range.startDate, true)} — ${formatDate(range.endDate, true)}</span></div>
+      </form></details>
+      <details class="quick-tool journal-compare" ${wideJournal.matches||journalUi.compareOpen?"open":""}><summary>Сравнить месяцы</summary>
+        ${calendarComparisonMarkup(false,true)}
+      </details>
+    </div>
     ${state.currentWorkout ? '<a class="active-session-link" href="#/workout">Тренировка идёт · продолжить →</a>' : ""}
     <div class="section month-history-list">${shown.map((month) => `<details class="journal-month" data-month="${month.month}" ${journalUi.openMonths.has(month.month) ? "open" : ""}><summary><span><strong>${formatMonth(month.month)}</strong><small>${month.workouts} ${workoutNoun(month.workouts)} · ${month.fitnessRows?.length
       ? fitnessCountsLabel(fitnessJournalCounts(month.fitnessRows,month.sets)) : `${month.sets} ${russianPlural(month.sets,"подход","подхода","подходов")}`}</small></span><span class="month-disclosure" aria-hidden="true">⌄</span></summary>${monthHistoryMarkup(month)}</details>`).join("") || '<div class="empty-state">В этом периоде тренировок пока нет. Выбери другой период или начни новую тренировку.</div>'}</div>
@@ -2200,11 +2321,16 @@ function wireJournal() {
   });
 }
 
-function compareLoadLabel(weight) {
+function compareLoadLabel(weight,points) {
+  const match=points.flatMap(p=>p.sets).filter(s=>s.weight_effective_kg===weight);
+  const labels=new Set(match.map(set=>loadPresentation(set).text));
+  if (labels.size===1 && match.length && loadPresentation(match[0]).detail)
+    return [...labels][0]+" · "+loadPresentation(match[0]).detail;
+  if (labels.size>1) return formatNumber(weight)+" кг суммарно";
   return weight > 0 ? `${formatNumber(weight)} кг` : "0 кг в записи";
 }
 
-function sessionComparisonMarkup(exercise, series) {
+function sessionComparisonMarkup(exercise, series, {controls=true}={}) {
   const analysis = compareExerciseSessions(series, analyticsUi.compare);
   if (!analysis) return `<section class="card analysis-comparison" aria-labelledby="analysis-comparison-title">
     <h2 id="analysis-comparison-title">Сравнение тренировок</h2>
@@ -2212,19 +2338,19 @@ function sessionComparisonMarkup(exercise, series) {
 
   const {baseline, right, loads, match} = analysis;
   const dateLabel = point => `${formatDate(point.date)}${point.time ? " · " + point.time.slice(0,8) : ""}`;
-  const fullOptionLabels = chartSessionLabels(series);
+  const fullOptionLabels = controls ? chartSessionLabels(series) : [];
   const minuteCounts = new Map();
-  for (const point of series) {
+  for (const point of controls?series:[]) {
     const key = point.date + point.time?.slice(0,5);
     minuteCounts.set(key,(minuteCounts.get(key) || 0) + 1);
   }
-  const selectLabels = new Map(series.map((point,index) => {
+  const selectLabels = new Map((controls?series:[]).map((point,index) => {
     const key = point.date + point.time?.slice(0,5);
     const date = point.date.split("-").reverse().join(".");
     return [point.sessionId, minuteCounts.get(key) > 1 ? fullOptionLabels[index] :
       date + (point.time ? " · " + point.time.slice(0,5) : "")];
   }));
-  const options = (point, other) => [...series].reverse().map(option =>
+  const options = (point, other) => !controls?"":[...series].reverse().map(option =>
     `<option value="${escapeHtml(option.sessionId)}" ${option === point ? "selected" : ""} ${option === other ? "disabled" : ""}>${escapeHtml(selectLabels.get(option.sessionId))}</option>`
   ).join("");
   const seriesSource = (point, letter) => `<div class="analysis-source">
@@ -2232,7 +2358,8 @@ function sessionComparisonMarkup(exercise, series) {
     <div class="analysis-source-sets">${numberedExerciseSets(point.sets,
       setsForSession(point.sessionId).filter(set => !set.pending_delete && statisticsExerciseId(set.exercise_id) === exercise.exercise_id))
       .map(({set, sequence}) => `<span><span class="analysis-set-number">${escapeHtml(sequence ?? set.set_number ?? "—")}.</span>
-        <b>${Number.isFinite(set.weight_effective_kg) ? formatNumber(set.weight_effective_kg) + " кг" : "—"} × ${escapeHtml(set.reps)}</b>
+        <b>${loadPresentation(set).text} × ${escapeHtml(set.reps)}</b>
+        ${loadPresentation(set).detail?`<small>${loadPresentation(set).detail}</small>`:""}
         ${sequence !== null ? `<small class="set-source-number">Исходный № ${escapeHtml(set.set_number ?? "—")}</small>` : ""}</span>`).join("")}</div>
     <small class="analysis-stored-strength">e1RM: ${escapeHtml(strengthReading(point))}</small>
   </div>`;
@@ -2252,11 +2379,11 @@ function sessionComparisonMarkup(exercise, series) {
     </div>
     ${match ? `<div class="analysis-match" data-comparable="${match.delta !== null}">
       <label class="analytics-select"><span>Вес в обеих тренировках</span>
-        <select class="gym-control" id="comparison-load">${loads.map(weight => `<option value="${weight}" ${weight === match.weight ? "selected" : ""}>${compareLoadLabel(weight)}</option>`).join("")}</select>
+        <select class="gym-control" id="comparison-load">${loads.map(weight => `<option value="${weight}" ${weight === match.weight ? "selected" : ""}>${compareLoadLabel(weight,[baseline,right])}</option>`).join("")}</select>
       </label>
       <div class="analysis-match-score" aria-live="polite">
         ${match.delta === null ? `<strong>Разное число подходов</strong><span>Суммы повторов показаны для каждой тренировки.</span>`
-          : `<strong data-comparison-delta="${match.delta}">${formatSignedNumber(match.delta)} <small>${russianPlural(Math.abs(match.delta),"повтор","повтора","повторов")}</small></strong><span>Б − А · ${match.a.sets} ${russianPlural(match.a.sets,"подход","подхода","подходов")} в каждой</span>`}
+          : `<strong data-comparison-delta="${match.delta}">${match.delta===0?"Столько же повторов":`${formatSignedNumber(match.delta)} <small>${russianPlural(Math.abs(match.delta),"повтор","повтора","повторов")}</small>`}</strong><span>Б − А · ${match.a.sets} ${russianPlural(match.a.sets,"подход","подхода","подходов")} в каждой</span>`}
       </div>
       <div class="analysis-repeat-bars">
         ${[[match.a,"А"],[match.b,"Б"]].map(([group,letter]) => `<div>
@@ -2374,7 +2501,7 @@ function progressChartMarkup(chart) {
           ${selectedSeries.length > 1 ? '<button type="button" id="analysis-compare-jump" class="button ghost">Сравнить ↓</button>' : ""}
           ${canSelectRange ? `<button type="button" id="select-chart-range" class="button secondary" aria-pressed="${chartSelecting}">${chartSelecting ? "Отменить выделение" : "Выделить участок"}</button>` : ""}
           ${analyticsUi.chartRange ? `<button type="button" id="reset-chart-range" class="button secondary">Сбросить выделение</button><span class="small subtle">${chartDateRange(analyticsUi.chartRange)}</span>` : ""}
-          ${canSelectRange ? `<p class="inline-note">${chartSelecting ? "Нажми и протяни по графику от одной даты до другой." : "Точка открывает тренировку."}</p>` : ""}
+          ${canSelectRange ? `<p class="inline-note">${chartSelecting ? "Нажми и протяни по графику от одной даты до другой." : selectedMetric.chartType==="bar"?"Нажми на столбец для просмотра.":"Точка открывает тренировку."}</p>` : ""}
         </div>` : ""}
         ${
           metricValues.length > 0
@@ -2392,7 +2519,7 @@ function progressChartMarkup(chart) {
                 <div><span>Максимум периода</span><strong>${analyticsMetricValue(bestValue, selectedMetric.unit)}</strong></div>
                 <div><span>Первая → последняя</span><strong>${metricValues.length > 1 ? analyticsDeltaMarkup(latestValue, firstValue) : "—"}</strong></div>
               </div>
-              <p class="chart-note">${
+              <p class="chart-note" data-progress-caption>${
                 metricKey === "e1rm"
                   ? "Точка — лучший сохранённый e1RM за тренировку."
                   : isCalculated
@@ -2448,6 +2575,9 @@ function progressView() {
   return `
     <section class="screen progress-screen history-screen">
       ${progressHeader("progress")}
+      <nav class="analytics-jumps" aria-label="Перейти к разделу аналитики">
+        <button data-jump="progress-chart-card">График</button><button data-jump="analysis-comparison-title">Сравнение</button><button data-jump="activity-rhythm">Ритм</button>
+      </nav>
       <div class="analytics-overview">
       <div class="analytics-period-panel">
       <section class="section analytics-toolbar" aria-label="Период аналитики">
@@ -2905,7 +3035,7 @@ function settingsView() {
           </section>
 
           <details class="section card dev-status settings-details"><summary>Сведения и диагностика</summary>
-            <dl><div><dt>Часовой пояс</dt><dd>${escapeHtml(state.settings.timezone || TIMEZONE)}</dd></div><div><dt>Версия</dt><dd>0.2.1</dd></div><div><dt>Единицы</dt><dd>Килограммы</dd></div><div><dt>Версия данных</dt><dd>${escapeHtml(metadata.sourceVersion || "—")}</dd></div></dl>
+            <dl><div><dt>Часовой пояс</dt><dd>${escapeHtml(state.settings.timezone || TIMEZONE)}</dd></div><div><dt>Версия</dt><dd>${VERSION}</dd></div><div><dt>Единицы</dt><dd>Килограммы</dd></div><div><dt>Версия данных</dt><dd>${escapeHtml(metadata.sourceVersion || "—")}</dd></div></dl>
 
             <dl>
               <div><dt>IndexedDB</dt><dd class="ok">OK</dd></div>
@@ -2941,6 +3071,7 @@ function settingsView() {
           </details>
         </div>
       </div>
+
     </section>
   `;
 }
@@ -3349,22 +3480,38 @@ function renderAnalyticsChart(model) {
       valueLabel: metricKey === "e1rm" ? strengthReading(point) :
         [formatNumber(coordinate.y), metric.unit].filter(Boolean).join(" "),
       setLabels: point.sets.map((set,index) =>
-        `№ ${index+1} · ${formatNumber(set.weight_effective_kg)} кг × ${set.reps}`),
+        `№ ${index+1} · ${loadPresentation(set).text} × ${set.reps}`),
     };
   });
+  model.sourcePoints=chartData.datasets[0].data;
+  const isBar=metric.chartType==="bar";
+  if (isBar) {
+    const scale=volumeScale(model.sourcePoints,chartAxisDates(progressAxisRange(model)),metricKey,canvas.parentElement.clientWidth-65);
+    Object.assign(chartData.datasets[0],{data:scale.data,barThickness:scale.thickness});
+    const note=canvas.closest("#progress-chart-card").querySelector("[data-progress-caption]");
+    note.textContent=metric.label+" "+scale.label+" · "+(scale.unit==="session"?"столбец открывает тренировку.":"столбец открывает период. Итоги под графиком даны по отдельным тренировкам.");
+  } else if (isLine) {
+    for (const dataset of chartData.datasets) dataset.segment={borderColor:ctx=>
+      ctx.p1.parsed.x-ctx.p0.parsed.x>93*86400000?"transparent":dataset.borderColor};
+  }
   analyticsChart = new Chart(canvas, {
     type: metric.chartType,
     data: chartData,
     options: {
       ...(brush ? { events: [] } : {}),
-      onClick(event, elements) { if (elements.length) location.hash = `#/session/${points[elements[0].index].sessionId}`; },
+      onClick(event, elements) {
+        if (!elements.length || brush) return;
+        const point=chartData.datasets[0].data[elements[0].index];
+        if (point?.interval) openProgressChart(document.querySelector("#open-expanded-progress-chart"),point.interval);
+        else if (point?.sessionId) location.hash = `#/session/${encodeURIComponent(point.sessionId)}`;
+      },
       animation: matchMedia("(prefers-reduced-motion: reduce)").matches ? false : { duration: 160 },
       responsive: true,
       maintainAspectRatio: false,
       interaction: {
         mode: "index",
         axis: "x",
-        intersect: false
+        intersect: isBar
       },
       plugins: {
         legend: {
@@ -3386,8 +3533,10 @@ function renderAnalyticsChart(model) {
           borderWidth: 1,
           padding: 12,
           callbacks: {
-            title: items=>labels[items[0]?.dataIndex] || "",
+            title: items=>items[0]?.raw?.title || labels[items[0]?.dataIndex] || "",
+            label: item=>isBar?metric.label+" · "+item.raw.valueLabel:item.dataset.label+" · "+item.formattedValue,
             afterBody(items) {
+              if (isBar) return "";
               const point = points[items[0]?.dataIndex];
               if (point?.calculation) return `В расчёте: ${formatNumber(point.calculation.e1rmLoadKg)} кг × ${point.calculation.reps}`;
               if (!point?.bestSet || metricKey === "setCount") return "";
@@ -3442,7 +3591,7 @@ function showExpandedFromNavigation() {
   });
 }
 
-function openProgressChart(opener) {
+function openProgressChart(opener,interval) {
   const empty = opener.closest(".analytics-card").querySelector(".empty-state");
   const chart = analyticsChart;
   const inline = chart?.config.options;
@@ -3458,20 +3607,28 @@ function openProgressChart(opener) {
       emptyMessage: empty?.querySelector("p")?.textContent ?? empty?.textContent ?? "За выбранный период нет точек.",
       chart: chart ? {
         type: chart.config.type,
-        dataset: chart.data.datasets[0],
+        metricKey:analyticsUi.metric,
+        dataset: {...chart.data.datasets[0],data:progressChart.sourcePoints},
         x: { min: chart.scales.x.min, max: chart.scales.x.max },
         y: { min: chart.scales.y.min, max: chart.scales.y.max },
         axisX: inline.scales.x, axisY: inline.scales.y,
         tooltip: inline.plugins.tooltip,
       } : null,
     },
-    view: null,
+    view: interval ? {range:{min:interval[0],max:interval[1]},period:null} : null,
   };
   history.pushState(null, "", expandedChartRoute);
   showExpandedFromNavigation();
 }
 
 function wireProgressTools() {
+  document.querySelector(".analytics-jumps")?.addEventListener("click",event=>{
+    const target=document.getElementById(event.target.dataset.jump);
+    if (!target) return;
+    target.setAttribute("tabindex","-1");
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:"start"});
+  });
   document.querySelectorAll("[data-comparison]").forEach(button => button.addEventListener("click", () => { comparisonMode = button.dataset.comparison; render(); }));
   document.querySelectorAll("[data-repeat-session]").forEach(button => button.addEventListener("click", () => { if (state.currentWorkout) return; repeatSourceId = button.dataset.repeatSession; location.hash = "#/workout"; }));
   document.querySelector("#repeat-workout-form")?.addEventListener("submit", async event => {
@@ -3642,7 +3799,7 @@ function toggleProgressChartFit(button) {
   const couldSelect = canSelectProgressRange(chart,analyticsUi.fitChart);
   analyticsUi.fitChart = !analyticsUi.fitChart;
   chartSelecting = false;
-  if (hadBrush || !analyticsChart || chart.source !== state ||
+  if (hadBrush || !analyticsChart || analyticsChart.config.type==="bar" || chart.source !== state ||
       couldSelect !== canSelectProgressRange(chart,analyticsUi.fitChart)) {
     refreshProgressChart({table:false});
     return;
@@ -3730,19 +3887,39 @@ function wireSessionComparison() {
   const left = document.querySelector("#comparison-left");
   const right = document.querySelector("#comparison-right");
   const load = document.querySelector("#comparison-load");
+  const refreshPair = () => {
+    const comparison=left?.closest(".analysis-comparison");
+    if (!comparison || !progressChart || progressChart.source!==state) return render();
+    const focus=document.activeElement?.id;
+    analyticsUi.comparisonSetsOpen=!!comparison.querySelector("#comparison-source-sets[open]");
+    const template=document.createElement("template");
+    template.innerHTML=sessionComparisonMarkup(progressChart.selectedExercise,progressChart.selectedSeries,{controls:false});
+    const next=template.content.firstElementChild;
+    for (const [select,id,other] of [[left,analyticsUi.compare.left,analyticsUi.compare.right],[right,analyticsUi.compare.right,analyticsUi.compare.left]]) {
+      const current=select.querySelector("option:disabled");
+      if (current) current.disabled=false;
+      select.value=id;
+      const blocked=select.querySelector(`option[value="${CSS.escape(other)}"]`);
+      if (blocked) blocked.disabled=true;
+      next.querySelector("#"+select.id).replaceWith(select);
+    }
+    comparison.replaceWith(next);
+    wireSessionComparison();
+    if (focus) document.getElementById(focus)?.focus({preventScroll:true});
+  };
   const selectPair = () => {
     analyticsUi.compare = {left:left.value, right:right.value};
-    render();
+    refreshPair();
   };
-  left?.addEventListener("change",selectPair);
-  right?.addEventListener("change",selectPair);
+  if(left) left.onchange=selectPair;
+  if(right) right.onchange=selectPair;
   load?.addEventListener("change", () => {
     analyticsUi.compare = {left:left.value, right:right.value, weight:Number(load.value)};
-    render();
+    refreshPair();
   });
   document.querySelector("#comparison-swap")?.addEventListener("click", () => {
     analyticsUi.compare = {left:right.value, right:left.value, weight:load ? Number(load.value) : undefined};
-    render();
+    refreshPair();
   });
 }
 
@@ -4114,6 +4291,18 @@ function wireAdditionalExercisePicker() {
 }
 
 function wireWorkout() {
+  const active = document.querySelector(".active-workout-screen");
+  active?.addEventListener("click", event=>{
+    const button=event.target.closest("[data-correct-set]");
+    if (button) openCorrection(button.dataset.correctSet);
+  });
+  const recent=active?.querySelector(".recent-set");
+  if (recent && lastSavedSet && recent.querySelector("button")) {
+    setTimeout(()=>{
+      if (!recent.isConnected || recent.contains(document.activeElement)) return;
+      recent.outerHTML=recentSetMarkup([]);
+    },Math.max(1,lastSavedSet.at+12000-Date.now()));
+  }
   document.querySelectorAll("[data-picker-search]").forEach(input => {
     const groups = input.parentElement.querySelectorAll("[data-picker-group]");
     const filter = () => {
@@ -4630,6 +4819,85 @@ async function loadExerciseHistory(exerciseId, append) {
   };
   await updateExistingWorkout(workout,["exercise_history"]);
   render();
+}
+
+function openCorrection(id) {
+  const original=state.sets.find(row=>row.set_id===id);
+  if (!canCorrect(original) || isSavingSet || document.getElementById("correct-set")) return;
+  const exerciseId=original.exercise_id;
+  const profile=exerciseMetricProfile(exerciseId);
+  const mode=EXERCISES_WITH_LOAD_MODES.has(exerciseId) && document.querySelector('[name="weight-basis"]')?.value==="total";
+  const label=mode ? leverWeightLabel(true) : exerciseConfig(exerciseId).weight_input_label ||
+    (profile.weightUnit==="dumbbell"?"Вес гантели, кг":profile.displayMultiplier===2?"Вес на сторону, кг":"Вес, кг");
+  const dialog=document.createElement("dialog");
+  dialog.id="correct-set";
+  dialog.className="card correction";
+  dialog.setAttribute("aria-labelledby","correct-title");
+  dialog.innerHTML=`<form>
+    <h2 id="correct-title">Исправить подход ${escapeHtml(original.set_number)}</h2>
+    <p class="small subtle">${escapeHtml(exerciseById(exerciseId)?.exercise_name_ru)} · ${escapeHtml(original.local_time)}</p>
+    <div class="correction-inputs">
+      <label>${escapeHtml(label)}<input name="weight" inputmode="decimal" class="gym-control" required autofocus></label>
+      <label>Повторы<input name="reps" inputmode="numeric" class="gym-control" type="number" min="1" max="999" step="1" required></label>
+    </div>
+    <label>Комментарий<textarea name="notes" rows="2"></textarea></label>
+    <label>Тяжесть от 1 до 10 · RPE<input name="rpe" class="gym-control" inputmode="decimal" placeholder="Необязательно"></label>
+    <p class="small subtle">Номер подхода, время и таймер отдыха сохранятся.</p>
+    <p role="alert" class="form-error" hidden></p>
+    <div class="button-row"><button type="button" class="button secondary">Отмена</button><button type="submit" class="button">Сохранить</button></div>
+  </form>`;
+  const form=dialog.querySelector("form"), fields=form.elements;
+  const alert=dialog.querySelector('[role="alert"]');
+  fields.weight.value=displayDecimalInput(original.weight_input_kg*(mode?2:1));
+  fields.reps.value=original.reps;
+  fields.notes.value=exerciseNoteFromComment(original.comment);
+  fields.rpe.value=displayDecimalInput(rpeFromComment(original.comment));
+  const leave=()=>dialog.close();
+  dialog.querySelector('button[type="button"]').onclick=leave;
+  dialog.addEventListener("close",()=>{window.removeEventListener("hashchange",leave);dialog.remove();},{once:true});
+  window.addEventListener("hashchange",leave);
+  dialog.addEventListener("cancel",e=>{if(form.ariaBusy==="true")e.preventDefault();});
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    if (form.ariaBusy==="true") return;
+    form.ariaBusy="true";
+    for (const button of form.querySelectorAll("button")) button.disabled=true;
+    try {
+      const raw=parseDecimalInput(fields.weight.value);
+      const reps=Number(fields.reps.value);
+      const notes=fields.notes.value.trim();
+      const rpe=parseDecimalInput(fields.rpe.value);
+      if (raw===null || !Number.isInteger(reps) || reps<1 || reps>999) throw Error("Проверь вес и повторы.");
+      if (fields.rpe.value.trim() && (rpe===null || rpe<1 || rpe>10 || !Number.isInteger(rpe*2))) throw Error("Тяжесть от 1 до 10 с шагом 0,5.");
+      const weight=mode?raw/2:raw;
+      const metrics=calculateSetMetrics(weight,reps,profile);
+      if (![metrics.weightEffectiveKg,metrics.volumeKg,metrics.estimated1rmKg??0].every(Number.isFinite)) throw Error("Проверь вес.");
+      const corrected={...original,comment:combineSetComment(rpe===null?"":displayDecimalInput(rpe),notes)};
+      if (weight!==original.weight_input_kg || reps!==original.reps) {
+        Object.assign(corrected,{weight_input_kg:weight,weight_effective_kg:metrics.weightEffectiveKg,reps,
+          volume_kg:metrics.volumeKg,estimated_1rm_kg:metrics.estimated1rmKg});
+      }
+      if (canonicalJson(corrected)===canonicalJson(original)) return leave();
+      await flushDraft();
+      const saved=await saveEntityAndQueue("sets","set",corrected,{
+        correction:original,inputs:{weight,reps,notes,...(mode?{weightBasis:"total"}:{})}
+      });
+      applyWorkoutSnapshot(saved);
+      lastSavedSet={setId:id,number:corrected.set_number,exerciseId,sessionId:corrected.session_id,at:Date.now()};
+      leave();
+      render();
+      if (navigator.onLine) syncPending();
+    } catch (error) {
+      alert.textContent=error.message;
+      alert.hidden=false;
+    } finally {
+      form.ariaBusy="false";
+      for (const button of form.querySelectorAll("button")) button.disabled=false;
+    }
+  };
+  document.body.append(dialog);
+  dialog.showModal();
+  fields.weight.select();
 }
 
 async function saveSet(form) {
@@ -5339,14 +5607,19 @@ async function pullServerData() {
   }
   let response;
   let body;
-  if (capability.pull?.mode==="delta" && known?.generation===offered.generation &&
+  const recent = capability.pull?.recent===1 && known && known.catalog_rev===offered?.catalog_rev;
+  if ((capability.pull?.mode==="delta" || recent) && known?.generation===offered.generation &&
       known.catalog_schema===offered.catalog_schema) {
     const query = new URLSearchParams({after:JSON.stringify(known)});
     response=await apiFetch("/api/v2/changes?"+query,{cache:"no-store"});
     if (response.ok) {
       body=await response.json();
-      if (body.kind !== "delta") throw new Error("Invalid Gym delta response");
-    } else if (response.status !== 409) {
+      if (body.kind !== "delta" || !Array.isArray(body.changes) || (recent &&
+          (!samePullVersion(body.from,known) || body.version?.catalog_rev!==known.catalog_rev ||
+           body.version.cursor<=known.cursor || body.version.dataset_rev<=known.dataset_rev || !body.changes.length))) {
+        throw new Error("Invalid Gym delta response");
+      }
+    } else if (response.status !== 409 && response.status !== 404) {
       apiStatus=response.status===426?"upgrade":"unavailable";
       refreshConnection();return false;
     }
@@ -5393,7 +5666,7 @@ function handleError(error) {
   showToast(error?.message || "Что-то пошло не так");
 }
 
-let pwaCoreReady=false;
+let pwaCoreReady=false,chartOfflineReady=false;
 let pwaNotice=null;
 function applyPwaNotice() {
   const item=document.querySelector("#pwa-notice");
@@ -5404,6 +5677,11 @@ function applyPwaNotice() {
 }
 function registerServiceWorker() {
   return setupPwa({
+    chartReady(value) {
+      chartOfflineReady=value;
+      const label=document.getElementById("offline-status");
+      if (label) label.textContent=offlineLabel();
+    },
     safe:()=>!state.currentWorkout && !hasUnsavedReportComment() && !draftDirty && !isSavingSet && !isStartingWorkout && !isFinishingWorkout && !isResumingWorkout,
     flush:flushDraft,
     compatible:async()=> {
@@ -5421,7 +5699,7 @@ function registerServiceWorker() {
     show:(label,action)=>{pwaNotice={label,action};applyPwaNotice();}
   });
 }
-function offlineLabel() { return pwaCoreReady && state.exercises.length ? "Готово к работе без сети" :
+function offlineLabel() { return pwaCoreReady && state.exercises.length ? `Без сети можно записывать подходы. ${chartOfflineReady?"Графики доступны.":"Для подготовки графиков нужно подключение."}${state.syncQueue.length?" Есть данные в очереди на устройстве.":""}` :
   state.exercises.length ? "Каталог загружен. Для работы без сети открой приложение снова после установки." :
   "Для работы без сети сначала загрузи каталог"; }
 
@@ -5530,6 +5808,7 @@ document.addEventListener("focusin", (event) => {
 document.addEventListener("focusout", () => requestAnimationFrame(updateKeyboardInset));
 window.addEventListener("hashchange", event => {
   const oldHash = new URL(event.oldURL).hash;
+  if (oldHash==="#/history") journalUi.scroll=window.scrollY;
   const chartClosed = oldHash === expandedChartRoute && location.hash === "#/progress";
   const chartResume = location.hash === expandedChartRoute && expandedNavigation;
   if (chartClosed && expandedNavigation) expandedNavigation.view = null;
@@ -5555,6 +5834,10 @@ window.addEventListener("hashchange", event => {
       window.scrollTo({top:scroll,behavior:"instant"});
       document.querySelector("#open-expanded-progress-chart")?.focus({preventScroll:true});
     });
+    return;
+  }
+  if (location.hash==="#/history" && /^#\/(session|day)\//.test(oldHash) && journalUi.scroll) {
+    window.scrollTo({top:journalUi.scroll,behavior:"instant"});
     return;
   }
   if (location.hash === "#/progress/rhythm") {

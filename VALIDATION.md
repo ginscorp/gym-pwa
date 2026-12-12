@@ -1,5 +1,7 @@
-# Gym 0.2.1 validation
+# Gym 0.3.0 validation
 
-Tested on macOS with Node.js 26 in Chromium and WebKit. Starting with an empty SQLite journal, the browser checks started a demo workout, used the rest timer, saved a synthetic set, and reloaded the page. The rest clock showed green during the countdown and amber after stopping. The browser made no requests to external origins in these checks.
+Run with Node.js 26 in a fresh folder. Verify the empty local journal and five demo exercises. Start a template, start and stop rest, record a set, then correct the repetitions during rest. Check that the countdown continues. Stop it, reload and verify that the corrected set appears only once.
 
-The Chromium run also applied the service worker update from 0.2.0 and verified that the earlier test set stayed in the journal. Hosted authentication and physical phones are outside this source edition's test scope.
+For an upgrade test, first save a synthetic set with 0.2.1, finish the session and reload. Stop the local server, replace the source files, keep local-state and use the same port and browser profile. Apply the offered update and check the version in Settings and the saved set in the journal.
+
+Test targets are Chromium at 1440 × 900 and WebKit at 390 × 844. Loopback only. These checks do not cover a physical iPhone, hosted authentication or external servers.
