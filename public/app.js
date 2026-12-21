@@ -745,6 +745,8 @@ function uiIcon(name) {
     settings: '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>',
     "chevron-left": '<path d="m15 6-6 6 6 6"/>',
     "chevron-right": '<path d="m9 6 6 6-6 6"/>',
+    pencil: '<path d="m4 16 12-12a2.83 2.83 0 0 1 4 4L8 20l-5 1 1-5Zm10-10 4 4"/>',
+    trash: '<path d="M3 6h18M9 6V3h6v3M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14m-9 4v7m4-7v7"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
     arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
     check: '<path d="m5 12 4 4L19 6"/>'
@@ -1693,8 +1695,8 @@ function setRowMarkup(set, showExercise = false, copyable = false, sequence = nu
       ${copyable ? '</button>' : '</div>'}
       <div class="set-row-actions">
         <span class="set-volume">${legacy ? "—" : `${formatNumber(set.volume_kg)} кг`}</span>
-        ${copyable && canCorrect(set) ? `<button type="button" class="correct-set" data-correct-set="${set.set_id}" aria-label="Исправить подход ${set.set_number}">Исправить</button>` : ""}
-        <button class="set-delete" type="button" data-delete-set="${escapeHtml(set.set_id)}" aria-label="${set.pending_delete ? "Проверяем результат удаления" : "Удалить подход"}" ${set.pending_delete ? "disabled" : ""}>${set.pending_delete ? "Проверяем…" : "Удалить"}</button>
+        ${copyable && canCorrect(set) ? `<button type="button" class="correct-set" data-correct-set="${set.set_id}" aria-label="Исправить подход ${set.set_number}">${uiIcon("pencil")}Исправить</button>` : ""}
+        <button class="set-delete" type="button" data-delete-set="${escapeHtml(set.set_id)}" aria-label="${set.pending_delete ? "Проверяем результат удаления" : "Удалить подход"}" ${set.pending_delete ? "disabled" : ""}>${copyable && !set.pending_delete ? uiIcon("trash") : ""}${set.pending_delete ? "Проверяем…" : "Удалить"}</button>
       </div>
     </div>
   `;

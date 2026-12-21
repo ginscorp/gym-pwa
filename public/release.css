@@ -1,3 +1,4 @@
+.workout-today .set-row-actions .ui-icon {display:none}
 /* Gym 0.3 — the workout remains usable with the software keyboard open. */
 .gym-version { text-align:center; margin:24px auto 0; font-variant-numeric:tabular-nums }
 .recent-set:not([hidden]) { display:flex; align-items:center; justify-content:space-between; gap:8px;
@@ -73,8 +74,38 @@
   .workout-exercise-select .previous-hint {margin-top:8px}
   .workout-exercise-select .active-exercise-intro {margin-block:10px}
   .workout-exercise-select .active-exercise-intro h2 {font-size:clamp(20px,5.25vw,25px); line-height:1.15}
-  .workout-today .set-row-actions {display:flex; flex-direction:column; align-items:flex-end; gap:2px}
-  .workout-today .set-delete {min-height:44px}
+  .workout-today .section-heading {flex-wrap:wrap; gap:6px}
+  .workout-today .today-volume {
+    margin-inline-start:auto; padding:4px 10px; border-radius:99px;
+    background:var(--accent-soft); color:var(--accent); font-size:13px;
+    font-variant-numeric:tabular-nums
+  }
+  .workout-today .card-list:has(.set-row) {
+    gap:0; border:1px solid var(--line); border-radius:var(--radius);
+    background:var(--surface); overflow:hidden
+  }
+  .workout-today .history-day {border:0; border-radius:0; background:none}
+  .workout-today .set-row {
+    grid-template-columns:26px minmax(0,1fr) auto;
+    gap:8px; padding:10px 12px; background:none; border:0; box-shadow:none
+  }
+  .workout-today .history-day + .history-day {border-top:1px solid var(--line)}
+  .workout-today .set-number {width:26px; height:26px; border-radius:8px}
+  .workout-today .set-main {padding:2px; line-height:1.45}
+  .workout-today .set-main strong {font-size:clamp(14px,3.8vw,16px)}
+  .workout-today .set-main:has(.load-total) :is(.load-total,.load-total + span) {display:inline}
+  .workout-today .load-total::after {content:" · "}
+  .workout-today .set-row-actions {grid-template-columns:auto auto; gap:4px 6px}
+  .workout-today .set-volume {grid-column:1/-1; padding-right:4px; font-size:13px; font-weight:600}
+  .workout-today .set-row-actions button:has(.ui-icon) {
+    position:relative; width:44px; height:44px; padding:0;
+    font-size:0; border-radius:12px
+  }
+  .workout-today .set-row-actions .ui-icon {
+    position:absolute; inset:0; margin:auto; width:20px; height:20px;
+    display:block; pointer-events:none
+  }
+  .workout-today .set-delete {min-height:44px; background:var(--surface-3)}
 }
 @media(max-width:640px) {
   .reports-screen .report-document {padding:16px; border-radius:18px; background:linear-gradient(145deg,#473221,#24262c 440px)}

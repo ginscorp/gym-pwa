@@ -469,7 +469,7 @@ const server = http.createServer(async (request, response) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`Gym 0.3.0 is running at http://${host}:${port}`);
+  console.log(`Gym 0.3.1 is running at http://${host}:${port}`);
 
 });
 
