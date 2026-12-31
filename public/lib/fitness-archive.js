@@ -1,3 +1,4 @@
+import { uiText } from "./ui-language.js";
 import { deleteOne, getOne, putOne } from "../db.js";
 import { ARCHIVE_REASONS, ARCHIVE_SOURCES, validArchiveRows, validArchiveVersion } from "./fitness-archive-contract.js";
 
@@ -90,11 +91,11 @@ export function createFitnessArchive(request, changed, {
 const displayDate = day => day.split("-").reverse().join(".");
 
 export function archiveView(archive, filters, escape) {
-  const back = '<a class="back-link" href="#/history">← Журнал тренировок</a>';
-  const header = `<header class="screen-header"><h1 class="screen-title">Исторические записи</h1></header>`;
+  const back = uiText("<a class=\"back-link\" href=\"#/history\">← Журнал тренировок</a>", "<a class=\"back-link\" href=\"#/history\">← Workout journal</a>");
+  const header = `<header class="screen-header"><h1 class="screen-title">${uiText("Исторические записи", "Historical entries")}</h1></header>`;
   if (!archive.rows) {
-    const message = archive.availability==="loading" ? "Загружаем архив…" :
-      "Откройте Gym с подключением к сети, чтобы загрузить доступный вам архив.";
+    const message = archive.availability==="loading" ? uiText("Загружаем архив…", "Loading historical entries…") :
+      uiText("Откройте Gym с подключением к сети, чтобы загрузить доступный вам архив.", "Open Gym online to load historical entries available to you.");
     return `<section class="screen fitness-archive">${back}${header}<p role="status">${message}</p></section>`;
   }
   const rows = archive.rows;
@@ -104,36 +105,36 @@ export function archiveView(archive, filters, escape) {
   const filtered = rows.filter(row=>(row.status==="excluded_archive")===(filters.group==="excluded") &&
     (filters.year==="all" || row.day.startsWith(filters.year)) && (!filters.day || row.day===filters.day));
   const cards = filtered.slice(0,filters.limit).map(row=>{
-    const fields = [["Вес в источнике",row.weight],["Повторы в источнике",row.reps]]
+    const fields = [[uiText("Вес в источнике", "Recorded weight"),row.weight],[uiText("Повторы в источнике", "Recorded reps"),row.reps]]
       .filter(([, value])=>value?.trim())
       .map(([name,value])=>`<div><dt>${name}</dt><dd>${escape(value)}</dd></div>`).join("");
     return `<li class="card fitness-archive-entry">
       <p class="small subtle"><time datetime="${row.day}">${displayDate(row.day)}</time> · ${ARCHIVE_SOURCES[row.source].title}</p>
-      ${row.status==="excluded_archive" ? "" : `<h2>${escape(row.exercise?.trim() ? row.exercise : "Упражнение без подписи")}</h2>`}
+      ${row.status==="excluded_archive" ? "" : `<h2>${escape(row.exercise?.trim() ? row.exercise : uiText("Упражнение без подписи", "Unnamed exercise"))}</h2>`}
       <p class="fitness-archive-reason">${ARCHIVE_REASONS[row.status]}</p>
       ${fields ? `<dl>${fields}</dl>` : ""}
-      ${row.note?.trim() ? `<p class="fitness-archive-note"><span class="small subtle">Пометка в источнике</span>${escape(row.note)}</p>` : ""}
+      ${row.note?.trim() ? `<p class="fitness-archive-note"><span class="small subtle">${uiText("Пометка в источнике", "Source note")}</span>${escape(row.note)}</p>` : ""}
     </li>`;
   }).join("");
   const statusButton = (group,label)=>`<button type="button" id="archive-${group}" class="button secondary"
     data-archive-group="${group}" aria-pressed="${filters.group===group}">${label} · ${counts[group]}</button>`;
   return `<section class="screen fitness-archive">${back}${header}
-    <p class="small subtle">Исходные записи доступны для сверки. Журнал, объём, графики и рекорды их не учитывают.</p>
+    <p class="small subtle">${uiText("Исходные записи доступны для сверки. Журнал, объём, графики и рекорды их не учитывают.", "Source entries are for reference only. They are excluded from the journal, volume, charts and records.")}</p>
     <div class="card fitness-archive-filters">
-      <div class="fitness-archive-switch" aria-label="Тип исторических записей" role="group">
-        ${statusButton("pending","На проверке")}${statusButton("excluded","Исключения")}
+      <div class="fitness-archive-switch" aria-label="${uiText("Тип исторических записей", "Historical entry type")}" role="group">
+        ${statusButton("pending",uiText("На проверке", "Under review"))}${statusButton("excluded",uiText("Исключения", "Exceptions"))}
       </div>
       <div class="fitness-archive-date-controls">
-        <label for="archive-year">Год<select class="gym-control" id="archive-year"><option value="all">Все годы</option>
+        <label for="archive-year">${uiText("Год", "Year")}<select class="gym-control" id="archive-year"><option value="all">${uiText("Все годы", "All years")}</option>
           ${years.map(year=>`<option value="${year}" ${filters.year===year?"selected":""}>${year}</option>`).join("")}
         </select></label>
-        <label for="archive-day">Дата<input class="gym-control" type="date" id="archive-day" value="${escape(filters.day)}"></label>
-        ${filters.day ? '<button id="archive-clear-date" type="button" class="button ghost">Сбросить дату</button>' : ""}
+        <label for="archive-day">${uiText("Дата", "Date")}<input class="gym-control" type="date" id="archive-day" value="${escape(filters.day)}"></label>
+        ${filters.day ? uiText("<button id=\"archive-clear-date\" type=\"button\" class=\"button ghost\">Сбросить дату</button>", "<button id=\"archive-clear-date\" type=\"button\" class=\"button ghost\">Clear date</button>") : ""}
       </div>
     </div>
-    <p class="small subtle" role="status" id="archive-found">Записей: ${filtered.length}</p>
-    ${cards ? `<ul class="fitness-archive-list">${cards}</ul>` : '<p>За выбранный период записей нет.</p>'}
-    ${filtered.length>filters.limit ? '<button class="button secondary full" id="archive-more" type="button">Показать ещё</button>' : ""}
+    <p class="small subtle" role="status" id="archive-found">${uiText("Записей", "Entries")}: ${filtered.length}</p>
+    ${cards ? `<ul class="fitness-archive-list">${cards}</ul>` : uiText("<p>За выбранный период записей нет.</p>", "<p>No records for this period.</p>")}
+    ${filtered.length>filters.limit ? uiText("<button class=\"button secondary full\" id=\"archive-more\" type=\"button\">Показать ещё</button>", "<button class=\"button secondary full\" id=\"archive-more\" type=\"button\">Show more</button>") : ""}
   </section>`;
 }
 

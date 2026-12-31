@@ -43,7 +43,7 @@ const required=["app.js","db.js","index.html","manifest.webmanifest","sw.js","ve
 for(const name of required) if(!files.has(name)) throw new Error(`Missing ${name}`);
 const typeOf=name=>({".js":"javascript",".css":"text/css",".png":"image/png",".svg":"image/svg+xml",".webp":"image/webp",".jpg":"image/jpeg",".jpeg":"image/jpeg",
  ".html":"text/html",".webmanifest":"manifest"}[path.extname(name)]);
-const sectionArt = [...files.keys()].filter(name => /^art\/amber-[a-z-]+\.webp$/.test(name));
+const sectionArt = [...files.keys()].filter(name => /^art\/(?:amber-[a-z-]+|titan-dumbbell)\.webp$/.test(name));
 const optional = new Set(["vendor/chart.umd.js", ...sectionArt, ...exerciseMedia]);
 const privateCore=name=>Boolean(typeOf(name)) && !optional.has(name) && !name.startsWith("auth/") && name!=="login.html";
 const builderHash=hash(await readFile(fileURLToPath(import.meta.url)));
@@ -70,7 +70,7 @@ for (const [name,bytes] of files) {
     text=text.replace(/(["'])\/(?!\/)([a-z0-9/_-]+\.[a-z0-9]+)(?:\?v=[^"'\s]+)?(?=["'])/gi,
       (match,quote,target)=>{
         if (target==="manifest.webmanifest") return quote+"/manifest.webmanifest";
-        // GINS allows pre-login PWA installation metadata at these paths.
+        // The browser uses stable icon paths for installing this PWA.
         if ((name==="manifest.webmanifest" || name.endsWith(".html")) && publicIcons.has(target)) {
           return quote+"/"+target+"?v="+release;
         }

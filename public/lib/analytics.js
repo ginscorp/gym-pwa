@@ -1,3 +1,4 @@
+import { uiText, uiExercise } from "./ui-language.js";
 import { isLegacyFitnessPoint } from "./working-sets.js";
 import { compareRecordedSets, orderExerciseSets, setIntervalSeconds } from "./set-order.js";
 import { exerciseCatalogGroup, statisticsExerciseId } from "../config/training-config.js";
@@ -6,11 +7,11 @@ import { compareSessions, normalizeTime } from "./entity-contract.js";
 const DAY_MS = 86_400_000;
 
 export const ANALYTICS_PERIODS = [
-  { id: "1m", label: "1 мес.", months: 1 },
-  { id: "3m", label: "3 мес.", months: 3 },
-  { id: "6m", label: "6 мес.", months: 6 },
-  { id: "1y", label: "1 год", months: 12 },
-  { id: "all", label: "Всё", months: null }
+  { id: "1m", get label() { return uiText("1 мес.", "1 mo"); }, months: 1 },
+  { id: "3m", get label() { return uiText("3 мес.", "3 mo"); }, months: 3 },
+  { id: "6m", get label() { return uiText("6 мес.", "6 mo"); }, months: 6 },
+  { id: "1y", get label() { return uiText("1 год", "1 yr"); }, months: 12 },
+  { id: "all", get label() { return uiText("Всё", "All"); }, months: null }
 ];
 
 function dateValue(localDate) {
@@ -141,9 +142,19 @@ export function sessionDuration(session, sets) {
   };
 }
 
+export function groupSessionSets(sets) {
+  const groups = new Map();
+  for (const set of sets) {
+    if (!groups.has(set.session_id)) groups.set(set.session_id, []);
+    groups.get(set.session_id).push(set);
+  }
+  return groups;
+}
+
 function summarizeSessions(periodSessions, periodSets) {
+  const bySession = groupSessionSets(periodSets);
   const durations = periodSessions
-    .map((session) => sessionDuration(session, periodSets))
+    .map(session => sessionDuration(session, bySession.get(session.session_id) || []))
     .filter((duration) => Number.isFinite(duration.seconds));
 
   return {
@@ -272,20 +283,7 @@ export function setStrengthEstimate(set) {
 }
 
 // Explicit, stable bases for legacy records. Blank means the original basis was not specified.
-const recordedStrengthBases = Object.freeze({
-  ex_chest_press_plate_loaded: "суммарно",
-  ex_incline_chest_press_plate_loaded: "суммарно",
-  ex_lat_pulldown_plate_loaded: "суммарно",
-  ex_lat_pulldown_plate_loaded_total: "суммарно",
-  ex_seated_row_plate_loaded: "суммарно",
-  ex_seated_row_plate_loaded_total: "суммарно",
-  ex_dumbbell_hammer_curl: "на гантель",
-  ex_leg_extension_unilateral: "на ногу"
-});
-
-export function recordedStrengthBasis(exerciseId) {
-  return Object.hasOwn(recordedStrengthBases, exerciseId) ? recordedStrengthBases[exerciseId] : "";
-}
+export function recordedStrengthBasis() { return ""; }
 
 export function exerciseSessionCounts(sets, sessions, range, { exact = false } = {}) {
   const byId = exact ? null : new Map(sessions.map(session => [session.session_id, session]));
@@ -442,11 +440,16 @@ export function topExerciseSessions(series, e1rmEnabled = true, limit = 3) {
 }
 
 export function rankExerciseProgress(sets, exercises, range) {
-  const recorded = new Set(sets.map(set => statisticsExerciseId(set.exercise_id)));
+  const recorded = new Map();
+  for (const set of sets) {
+    const id = statisticsExerciseId(set.exercise_id);
+    if (!recorded.has(id)) recorded.set(id, []);
+    recorded.get(id).push(set);
+  }
   return exercises
     .filter(exercise => recorded.has(exercise.exercise_id))
     .map((exercise) => {
-      const series = exerciseSeries(sets, exercise.exercise_id, range).filter(
+      const series = exerciseSeries(recorded.get(exercise.exercise_id), exercise.exercise_id, range).filter(
         (point) => Number.isFinite(point.e1rm)
       );
       if (series.length < 4) return null;
@@ -457,7 +460,7 @@ export function rankExerciseProgress(sets, exercises, range) {
       );
       return {
         exerciseId: exercise.exercise_id,
-        name: exercise.exercise_name_ru,
+        name: uiExercise(exercise),
         sessions: series.length,
         start,
         latest,

@@ -1,14 +1,18 @@
-# Gym 0.3.1
+# Gym 0.4.0
 
 [Русский](README.ru.md)
 
 ![A local workout journal with templates, set tracking and progress reports.](docs/assets/hero-en.png)
 
-[Start](#start) · [Screenshots](#screenshots) · [Source release](https://github.com/ginscorp/gym-pwa/releases/tag/v0.3.1)
+[Start](#start) · [Screenshots](#screenshots) · [Source release](https://github.com/ginscorp/gym-pwa/releases/tag/v0.4.0)
 
-Gym is a workout journal with templates, sets, history, progress charts and CSV reports. The source release starts with an empty journal and five example exercises. Browser data is kept in IndexedDB and a local SQLite database. The interface is currently in Russian.
+Gym is a workout journal with templates, sets, history, progress charts and CSV reports. The source release starts with an empty journal and five example exercises. Browser data is kept in IndexedDB and a local SQLite database.
 
 ## Features
+
+Switch between **Amber** and **Titan**, choose a light or dark palette, and select English or Russian in Settings. A fresh install opens in dark Amber with Russian labels. Your choices stay in this browser.
+
+The first set can reuse your note from the last workout. Tap a previous set to copy its weight, repetitions and note. You can undo the note replacement. Effort stays specific to the new set.
 
 Correct a set without resetting the rest timer, see which entries are pending and explore training volume by month, week or session. The journal and reports show recent activity and totals first. The browser can fetch just the latest changes from the same local server.
 
@@ -20,7 +24,7 @@ Correct a set without resetting the rest timer, see which entries are pending an
 
 ## Start
 
-Use Node.js 26. From the project directory run:
+Use Node.js 26. Run this command from the project directory.
 
 ```sh
 npm start

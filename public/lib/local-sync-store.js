@@ -125,7 +125,17 @@ async function stage(s, entity, payload, action, options = {}) {
 }
 export function stageWrite(entity, value, options = {}) {
   return transaction(async s => {
-    if (options.start && await get(s.current_workout_state,"active")) return false;
+    let fastStart = false;
+    if (options.start) {
+      if (await get(s.current_workout_state,"active")) return false;
+      if (options.checkCapability && !(await get(s.sync_meta,"capability"))?.value?.uuid_creation) {
+        throw new Error("Сначала синхронизируй приложение, чтобы начать тренировку.");
+      }
+      // A stale tab, pending edits or a missing version must re-read after commit.
+      fastStart = entity === "session" && options.workout?.session_id === value.session_id &&
+        samePullVersion(options.startVersion,(await get(s.sync_meta,"pull_version"))?.value) &&
+        !(await req(s.sync_queue.count())) && !(await get(s.sessions,value.session_id));
+    }
     if (entity === "setting" && options.expectedSetting !== undefined) {
       const current = await get(s.settings, value.key);
       if (!current || canonicalJson(current.value) !== canonicalJson(options.expectedSetting)) {
@@ -177,6 +187,9 @@ export function stageWrite(entity, value, options = {}) {
     if (savedWorkout) s.current_workout_state.put(savedWorkout);
     if (options.draftKey) s.workout_drafts.delete(options.draftKey);
     if (options.setting) await stage(s,"setting",options.setting,"upsert");
+    if (fastStart) {
+      return { session:await get(s.sessions,value.session_id), sets:[], workout:savedWorkout, syncQueue:await rows(s.sync_queue) };
+    }
     if (options.expectedSet) {
       const set=await get(s.sets,value.set_id);
       return { session:activeSession, sets:[...activeSets,set], workout:savedWorkout, syncQueue:await rows(s.sync_queue) };

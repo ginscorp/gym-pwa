@@ -1,3 +1,5 @@
+import { uiText, uiFormat, chartColor } from "./ui-language.js";
+import { chartInk } from "./chart-dates.js";
 import { volumeScale } from "./volume-scale.js";
 const HOUR = 60 * 60 * 1000;
 const ZOOM = 1.5;
@@ -108,33 +110,33 @@ export function openExpandedChart({ exercise, metric, emptyMessage, chart, resum
   dialog.innerHTML = `
     <header class="expanded-chart-header">
       <div><h2 id="expanded-chart-title"></h2><p data-expanded-metric></p></div>
-      <button type="button" class="button secondary" data-expanded-close autofocus>Закрыть</button>
+      <button type="button" class="button secondary" data-expanded-close autofocus>${uiText("Закрыть", "Close")}</button>
     </header>
     <div class="expanded-chart-tools" ${chart ? "" : "hidden"}>
-      <div class="expanded-chart-zoom" role="group" aria-label="Масштаб по времени">
-        <button type="button" class="button secondary" data-zoom-out aria-label="Уменьшить масштаб">−</button>
-        <button type="button" class="button secondary" data-zoom-in aria-label="Увеличить масштаб">+</button>
-        <button type="button" class="button secondary" data-zoom-reset>Сбросить масштаб</button>
+      <div class="expanded-chart-zoom" role="group" aria-label="${uiText("Масштаб по времени", "Time scale")}">
+        <button type="button" class="button secondary" data-zoom-out aria-label="${uiText("Уменьшить масштаб", "Zoom out")}">−</button>
+        <button type="button" class="button secondary" data-zoom-in aria-label="${uiText("Увеличить масштаб", "Zoom in")}">+</button>
+        <button type="button" class="button secondary" data-zoom-reset>${uiText("Сбросить масштаб", "Reset zoom")}</button>
       </div>
-      <div class="expanded-chart-periods" role="group" aria-label="Быстрый период">
-        <button type="button" class="button secondary" data-chart-months="1">1 мес.</button>
-        <button type="button" class="button secondary" data-chart-months="3">3 мес.</button>
-        <button type="button" class="button secondary" data-chart-months="6">6 мес.</button>
-        <button type="button" class="button secondary" data-chart-months="0">Весь период</button>
+      <div class="expanded-chart-periods" role="group" aria-label="${uiText("Быстрый период", "Quick range")}">
+        <button type="button" class="button secondary" data-chart-months="1">1 ${uiText("мес.", "mo")}</button>
+        <button type="button" class="button secondary" data-chart-months="3">3 ${uiText("мес.", "mo")}</button>
+        <button type="button" class="button secondary" data-chart-months="6">6 ${uiText("мес.", "mo")}</button>
+        <button type="button" class="button secondary" data-chart-months="0">${uiText("Весь период", "Full period")}</button>
       </div>
-      <output data-expanded-range aria-label="Видимый период"></output>
+      <output data-expanded-range aria-label="${uiText("Видимый период", "Visible range")}"></output>
     </div>
     <div class="expanded-chart-stage">
       ${chart ? '<canvas id="expanded-chart-canvas" tabindex="0" aria-describedby="expanded-chart-instructions"></canvas>' : '<p class="empty-state compact" data-expanded-empty></p>'}
     </div>
     ${chart ? `<section class="expanded-chart-card" aria-labelledby="expanded-point-title">
-      <p class="small subtle" id="expanded-chart-instructions">Выберите точку. Стрелки на клавиатуре переключают тренировки.</p>
+      <p class="small subtle" id="expanded-chart-instructions">${uiText("Выберите точку. Стрелки на клавиатуре переключают тренировки.", "Select a point. Use the arrow keys to switch workouts.")}</p>
       <div data-chart-selection hidden>
         <div class="expanded-point-summary">
           <div><h3 id="expanded-point-title"></h3><p data-chart-value></p></div>
-          <button class="button" type="button" data-chart-open-session>Открыть тренировку</button>
+          <button class="button" type="button" data-chart-open-session>${uiText("Открыть тренировку", "Open workout")}</button>
         </div>
-        <label class="expanded-point-choice" hidden>Тренировки с этим значением в тот же день
+        <label class="expanded-point-choice" hidden>${uiText("Тренировки с этим значением в тот же день", "Workouts with this value on the same day")}
           <select class="gym-control" data-chart-alternatives></select>
         </label>
         <details data-chart-sets><summary></summary><ul></ul></details>
@@ -168,21 +170,21 @@ export function openExpandedChart({ exercise, metric, emptyMessage, chart, resum
 
   const viewport = createTimeViewport(chart.x.min, chart.x.max);
   if (resume?.range) viewport.select(resume.range.min, resume.range.max);
-  const date = new Intl.DateTimeFormat("ru-RU", {
-    dateStyle: "medium", timeStyle: "short", timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+  const date = uiFormat(Intl.DateTimeFormat, {
+    dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
   });
   const zoomIn = dialog.querySelector("[data-zoom-in]");
   const zoomOut = dialog.querySelector("[data-zoom-out]");
   const reset = dialog.querySelector("[data-zoom-reset]");
   const range = dialog.querySelector("[data-expanded-range]");
-  const points = chart.dataset.data.map(point => ({ ...point }));
+  const points = chart.dataset.data.slice();
   const isLine = chart.type === "line";
   const isBar = chart.type === "bar";
   let scale;
   const optionsX={...chart.axisX,...viewport.range};
   const optionsY={...chart.axisY,...(isBar?{}:chart.y)};
   if (isBar) { delete optionsY.max; optionsY.min=0; }
-  const alternativesLabel=isBar?"Тренировки за день":"Тренировки с этим значением в тот же день";
+  const alternativesLabel=isBar?uiText("Тренировки за день", "Workouts on this day"):uiText("Тренировки с этим значением в тот же день", "Workouts with this value on the same day");
   const periodControls = [...dialog.querySelectorAll("[data-chart-months]")];
   let period = resume ? resume.period : "0";
   let chosen;
@@ -203,7 +205,7 @@ export function openExpandedChart({ exercise, metric, emptyMessage, chart, resum
     alternatives.replaceChildren(...matching.map(item => new Option(item.title, item.sessionId)));
     alternatives.value = point.sessionId;
     alternatives.parentElement.hidden = matching.length < 2;
-    sets.querySelector("summary").textContent = "Подходы · " + point.setLabels.length;
+    sets.querySelector("summary").textContent = uiText("Подходы · ", "Sets · ") + point.setLabels.length;
     sets.querySelector("ul").replaceChildren(...point.setLabels.map(text => {
       const li = document.createElement("li");
       li.textContent = text;
@@ -222,17 +224,41 @@ export function openExpandedChart({ exercise, metric, emptyMessage, chart, resum
     dialog.querySelector("[data-chart-open-session]").focus({ preventScroll: true });
   }
 
+  // The selected session sits above neighbouring dots, even for equal timestamps.
+  const cursor = {
+    id: "sessionCursor",
+    afterDatasetsDraw({ctx, scales}) {
+      if (!chosen || isBar) return;
+      const x = scales.x.getPixelForValue(chosen.x), y = scales.y.getPixelForValue(chosen.y);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x,y,5,0,Math.PI*2);
+      ctx.strokeStyle = chartColor("#191b20");
+      ctx.lineWidth = 2.5;
+      ctx.fillStyle = chartColor("#fffaf0");
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+  function fitPoints(chart, width) {
+    if (isBar || !width) return;
+    const {min,max} = viewport.range;
+    let visible = 0;
+    for (const point of points) if (point.x >= min && point.x <= max) ++visible;
+    Object.assign(chart.data.datasets[0], chartInk(visible,width,5));
+  }
+
   try {
     instance = new Chart(canvas, {
+      plugins: [cursor],
       type: isLine ? "scatter" : chart.type,
       data: { datasets: [{
         ...chart.dataset, data: points,
-        ...(isLine ? {
-          showLine: false, pointRadius: 5, pointHitRadius: 10,
-          pointBackgroundColor: ctx => ctx.raw?.sessionId === chosen?.sessionId ? "#fffaf0" : "#ffb547",
-        } : {}),
+        ...(!isBar ? {showLine:false,pointBackgroundColor:chartColor("#ffb547")} : {}),
       }] },
       options: {
+        onResize: (chart, size) => fitPoints(chart, size.width),
         responsive: true, maintainAspectRatio: false, animation: false,
         events: ["mousemove", "mouseout"],
         interaction: { mode: "nearest", intersect: true },
@@ -254,8 +280,8 @@ export function openExpandedChart({ exercise, metric, emptyMessage, chart, resum
       scale=volumeScale(points,viewport.range,chart.metricKey,instance.chartArea.right-instance.chartArea.left);
       Object.assign(instance.data.datasets[0],{data:scale.data,barThickness:scale.thickness});
       dialog.querySelector("[data-expanded-metric]").textContent=metric+" "+scale.label;
-      instructions.textContent=!scale.data.length?"Нет записей в этом интервале.":scale.unit==="session"?
-        "Выбери тренировку. Стрелки переключают тренировки.":"Выбери столбец, чтобы открыть период. Стрелки переключают тренировки.";
+      instructions.textContent=!scale.data.length?uiText("Нет записей в этом интервале.", "No entries in this range."):scale.unit==="session"?
+        uiText("Выбери тренировку. Стрелки переключают тренировки.", "Select a workout. Use the arrow keys to switch workouts."):uiText("Выбери столбец, чтобы открыть период. Стрелки переключают тренировки.", "Select a bar to open the period. Use the arrow keys to switch workouts.");
     }
     const stamp = time => max-min>86400000
       ? new Date(time+10800000).toISOString().slice(0,10).split("-").reverse().join(".")
@@ -268,6 +294,7 @@ export function openExpandedChart({ exercise, metric, emptyMessage, chart, resum
       if (selection.contains(document.activeElement)) canvas.focus({ preventScroll: true });
       pick(undefined);
     } else if (chosen) pick(chosen);
+    fitPoints(instance,instance.width);
     instance.update("none");
   };
   const buttonAnchor = () => points.length === 1
@@ -297,7 +324,7 @@ export function openExpandedChart({ exercise, metric, emptyMessage, chart, resum
     if (!pending) pending = requestAnimationFrame(() => { pending = 0; paint(); });
   };
   signal.addEventListener("abort", () => cancelAnimationFrame(pending), { once: true });
-  const choose = point => { pick(point); instance.update("none"); };
+  const choose = point => { pick(point); instance.draw(); };
   alternatives.addEventListener("change", () => choose(points.find(point => point.sessionId === alternatives.value)), { signal });
   bindPlot(canvas, instance, viewport, schedulePaint, index => {
     const point=instance.data.datasets[0].data[index];

@@ -4,9 +4,18 @@ const text = value => String(value ?? "");
 const compareText = (left, right) => left < right ? -1 : left === right ? 0 : 1;
 const number = set => Number(set.set_number) || 0;
 
+// Formatting a UTC instant in Moscow is expensive inside a sort comparator.
+const localTimes = new WeakMap();
 function localKey(set) {
-  const instant = Date.parse(set.recorded_at_utc);
-  if (Number.isFinite(instant)) return moscowEvent(new Date(instant)).datetime;
+  const utc = set.recorded_at_utc;
+  const cached = localTimes.get(set);
+  if (cached && cached.utc === utc) return cached.value;
+  const instant = Date.parse(utc);
+  if (Number.isFinite(instant)) {
+    const value = moscowEvent(new Date(instant)).datetime;
+    if (typeof utc === "string") localTimes.set(set, {utc,value});
+    return value;
+  }
   const [date, time] = text(set.local_datetime).split("T");
   return (set.local_date || date || "") + "T" + normalizeTime(set.local_time || time);
 }

@@ -1,3 +1,4 @@
+import { uiText, uiFormat } from "./ui-language.js";
 import { activityLevel, daysInclusive, inDateRange } from "./analytics.js";
 import { isFitnessCardio } from "./fitness-journal.js";
 import { isLegacyFitnessPoint } from "./working-sets.js";
@@ -118,14 +119,14 @@ export function activityMonth(records, today, requested = "") {
   };
 }
 
-const shortMonth = new Intl.DateTimeFormat("ru-RU", { month:"short", timeZone:"UTC" });
+const shortMonth = uiFormat(Intl.DateTimeFormat, { month:"short", timeZone:"UTC" });
 
 export function rhythmMarkup(model, selectedDay, {formatNumber, formatDate, formatMonth, escapeHtml}) {
   const stats = model.totals;
   const countLabels = day => [
-    `Тренировки: ${formatNumber(day.workouts)}`,
-    `Силовые подходы: ${formatNumber(day.strength)}`,
-    ...(day.cardio ? [`Кардио: ${formatNumber(day.cardio)}`] : []),
+    `${uiText("Тренировки", "Workouts")}: ${formatNumber(day.workouts)}`,
+    `${uiText("Силовые подходы", "Strength sets")}: ${formatNumber(day.strength)}`,
+    ...(day.cardio ? [`${uiText("Кардио", "Cardio")}: ${formatNumber(day.cardio)}`] : []),
   ].join(" · ");
   const dateLink = date => "#/day/" + date + "/activity";
   const calendarTarget = model.calendar?.some(day => day.date === selectedDay) ? selectedDay : model.month?.key;
@@ -134,45 +135,45 @@ export function rhythmMarkup(model, selectedDay, {formatNumber, formatDate, form
     <a data-activity-day="${day.date}" href="${dateLink(day.date)}">
       <strong>${formatDate(day.date,true)}</strong><span>${countLabels(day)}</span>
     </a></li>`).join("")}</ul>`;
-  const entries = dayRows.length ? `<section class="rhythm-month-days" aria-label="Активные дни выбранного месяца">
-    <h3>Дни месяца</h3>${list(dayRows.slice(0,6))}
-    ${dayRows.length > 6 ? `<details><summary>Ещё ${dayRows.length-6}</summary>${list(dayRows.slice(6))}</details>` : ""}
+  const entries = dayRows.length ? `<section class="rhythm-month-days" aria-label="${uiText("Активные дни выбранного месяца", "Active days this month")}">
+    <h3>${uiText("Дни месяца", "Days of the month")}</h3>${list(dayRows.slice(0,6))}
+    ${dayRows.length > 6 ? `<details><summary>${uiText("Ещё", "More")} ${dayRows.length-6}</summary>${list(dayRows.slice(6))}</details>` : ""}
   </section>` : "";
   return `<section class="analytics-card card activity-rhythm" id="activity-rhythm" aria-labelledby="activity-title">
-    <div class="section-heading"><div><p class="eyebrow">Ритм</p><h2 id="activity-title" tabindex="-1">Активность</h2></div>
-      <a class="text-link" href="${calendarHref(calendarTarget)}">Календарь</a>
+    <div class="section-heading"><div><p class="eyebrow">${uiText("Ритм", "Rhythm")}</p><h2 id="activity-title" tabindex="-1">${uiText("Активность", "Activity")}</h2></div>
+      <a class="text-link" href="${calendarHref(calendarTarget)}">${uiText("Календарь", "Calendar")}</a>
     </div>
-    ${model.year ? `<div class="section-heading"><h3 class="rhythm-year-title">${model.year.year}</h3><button type="button" class="button secondary" data-activity-overview>Все годы</button></div>` : ""}
-    ${stats.activeDays ? '<p class="small subtle rhythm-source-note">Все записи журнала за период</p>' : ""}
+    ${model.year ? `<div class="section-heading"><h3 class="rhythm-year-title">${model.year.year}</h3><button type="button" class="button secondary" data-activity-overview>${uiText("Все годы", "All years")}</button></div>` : ""}
+    ${stats.activeDays ? uiText("<p class=\"small subtle rhythm-source-note\">Все записи журнала за период</p>", "<p class=\"small subtle rhythm-source-note\">All journal entries in this period</p>") : ""}
     ${stats.activeDays ? `<dl class="rhythm-totals">
-      <div><dt>Активные дни</dt><dd data-rhythm-total="days">${formatNumber(stats.activeDays)}</dd></div>
-      <div><dt>Тренировки</dt><dd data-rhythm-total="workouts">${formatNumber(stats.workouts)}</dd></div>
-      <div><dt>Силовые подходы</dt><dd data-rhythm-total="strength">${formatNumber(stats.strength)}</dd></div>
-      ${stats.cardio ? `<div><dt>Кардио</dt><dd data-rhythm-total="cardio">${formatNumber(stats.cardio)}</dd></div>` : ""}
+      <div><dt>${uiText("Активные дни", "Active days")}</dt><dd data-rhythm-total="days">${formatNumber(stats.activeDays)}</dd></div>
+      <div><dt>${uiText("Тренировки", "Workouts")}</dt><dd data-rhythm-total="workouts">${formatNumber(stats.workouts)}</dd></div>
+      <div><dt>${uiText("Силовые подходы", "Strength sets")}</dt><dd data-rhythm-total="strength">${formatNumber(stats.strength)}</dd></div>
+      ${stats.cardio ? `<div><dt>${uiText("Кардио", "Cardio")}</dt><dd data-rhythm-total="cardio">${formatNumber(stats.cardio)}</dd></div>` : ""}
     </dl>` : ""}
-    ${model.long && !model.year ? `<div class="rhythm-years" aria-label="Активность по годам">${model.years.map(year=>`
+    ${model.long && !model.year ? `<div class="rhythm-years" aria-label="${uiText("Активность по годам", "Yearly activity")}">${model.years.map(year=>`
       <button type="button" class="rhythm-picker" data-activity-year="${year.year}">
-        <strong>${year.year}</strong><span>${year.activeDays ? `Активных дней: ${formatNumber(year.activeDays)}` : "Нет записей"}</span></button>`).join("")}
+        <strong>${year.year}</strong><span>${year.activeDays ? `${uiText("Активных дней", "Active days")}: ${formatNumber(year.activeDays)}` : uiText("Нет записей", "No entries")}</span></button>`).join("")}
     </div>` : model.month ? `
-      ${model.months.length > 1 ? `<div class="rhythm-months" aria-label="Месяцы">${model.months.map(month=>`
-        <button type="button" class="rhythm-picker" data-activity-month="${month.key}" aria-pressed="${month === model.month}" aria-label="${escapeHtml(formatMonth(month.key))} · ${month.activeDays ? `Активные дни: ${month.activeDays}` : "Нет записей"}">
-          <strong>${escapeHtml(shortMonth.format(midnight(month.key+"-01")))}${model.year ? "" : ` ’${month.key.slice(2,4)}`}</strong><span>${month.activeDays || "Нет записей"}</span>
+      ${model.months.length > 1 ? `<div class="rhythm-months" aria-label="${uiText("Месяцы", "Months")}">${model.months.map(month=>`
+        <button type="button" class="rhythm-picker" data-activity-month="${month.key}" aria-pressed="${month === model.month}" aria-label="${escapeHtml(formatMonth(month.key))} · ${month.activeDays ? `${uiText("Активные дни", "Active days")}: ${month.activeDays}` : uiText("Нет записей", "No entries")}">
+          <strong>${escapeHtml(shortMonth.format(midnight(month.key+"-01")))}${model.year ? "" : ` ’${month.key.slice(2,4)}`}</strong><span>${month.activeDays || uiText("Нет записей", "No entries")}</span>
         </button>`).join("")}</div>` : ""}
       <div class="rhythm-calendar" data-rhythm-month="${model.month.key}">
       <h3>${formatMonth(model.month.key)}</h3>
-      <div class="rhythm-day-grid" aria-label="Календарь выбранного месяца">
-        ${["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(label=>`<span class="rhythm-weekday" aria-hidden="true">${label}</span>`).join("")}
+      <div class="rhythm-day-grid" aria-label="${uiText("Календарь выбранного месяца", "Calendar for the selected month")}">
+        ${[uiText("Пн", "Mo"),uiText("Вт", "Tu"),uiText("Ср", "We"),uiText("Чт", "Th"),uiText("Пт", "Fr"),uiText("Сб", "Sa"),uiText("Вс", "Su")].map(label=>`<span class="rhythm-weekday" aria-hidden="true">${label}</span>`).join("")}
         ${'<span aria-hidden="true"></span>'.repeat(model.firstWeekday)}
         ${model.calendar.map(day => {
           const number = Number(day.date.slice(-2));
-          const label = `${formatDate(day.date)} · ${active(day) ? countLabels(day) : "Нет записей"}`;
+          const label = `${formatDate(day.date)} · ${active(day) ? countLabels(day) : uiText("Нет записей", "No entries")}`;
           return active(day) ? `<a class="rhythm-date level-${activityLevel(day.strength, model.maximumStrength)}" data-activity-day="${day.date}" href="${dateLink(day.date)}" aria-label="${escapeHtml(label)}"${selectedDay===day.date ? ' aria-current="true"' : ""}${day.cardio ? ' data-rhythm-cardio' : ""}>${number}</a>` :
             `<span class="rhythm-date inactive${day.covered ? "" : " no-source"}" title="${escapeHtml(label)}">${number}</span>`;
         }).join("")}
       </div>
-      <p class="rhythm-legend"><span>Цвет · число силовых подходов в день</span><span><i class="activity-cell level-1"></i> меньше</span><span><i class="activity-cell level-4"></i> больше</span>${stats.cardio ? '<span><i class="rhythm-cardio-mark" aria-hidden="true"></i> кардио</span>' : ""}
-        ${model.calendar.some(day=>!day.covered) ? '<span><i class="rhythm-no-source-mark" aria-hidden="true"></i> Нет записей</span>' : ""}</p>
-      ${model.month.activeDays ? entries : '<p class="small subtle" data-rhythm-empty>Нет записей</p>'}
-      </div>` : '<p class="empty-state compact" data-rhythm-empty>Нет записей</p>'}
+      <p class="rhythm-legend"><span>${uiText("Цвет · число силовых подходов в день", "Colour · daily strength sets")}</span><span><i class="activity-cell level-1"></i> ${uiText("меньше", "fewer")}</span><span><i class="activity-cell level-4"></i> ${uiText("больше", "more")}</span>${stats.cardio ? uiText("<span><i class=\"rhythm-cardio-mark\" aria-hidden=\"true\"></i> кардио</span>", "<span><i class=\"rhythm-cardio-mark\" aria-hidden=\"true\"></i> cardio</span>") : ""}
+        ${model.calendar.some(day=>!day.covered) ? uiText("<span><i class=\"rhythm-no-source-mark\" aria-hidden=\"true\"></i> Нет записей</span>", "<span><i class=\"rhythm-no-source-mark\" aria-hidden=\"true\"></i> No entries</span>") : ""}</p>
+      ${model.month.activeDays ? entries : uiText("<p class=\"small subtle\" data-rhythm-empty>Нет записей</p>", "<p class=\"small subtle\" data-rhythm-empty>No entries</p>")}
+      </div>` : uiText("<p class=\"empty-state compact\" data-rhythm-empty>Нет записей</p>", "<p class=\"empty-state compact\" data-rhythm-empty>No entries</p>")}
   </section>`;
 }

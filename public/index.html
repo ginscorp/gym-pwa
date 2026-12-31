@@ -8,9 +8,12 @@
     <meta name="robots" content="noindex, nofollow" />
     <meta
       name="description"
-      content="Приватный offline-first дневник тренировок Gins Gym"
+      content="Приватный offline-first дневник тренировок Gym"
     />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon.svg?v=040" type="image/svg+xml" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=040" />
+    <script src="/appearance.js"></script>
     <link rel="stylesheet" href="/styles.css?v=32" />
     <link rel="stylesheet" href="/ui-refresh.css?v=7" />
     <link rel="stylesheet" href="/wide-layout.css?v=3" />
@@ -21,13 +24,19 @@
     <link rel="stylesheet" href="/session-review.css" />
     <link rel="stylesheet" href="/fitness-archive.css" />
     <link rel="stylesheet" href="/release.css" />
-    <title>Gym 0.3.1</title>
+    <link rel="stylesheet" href="/appearance.css" />
+    <link rel="modulepreload" href="/app.js" />
+    <link rel="modulepreload" href="/config/exercise-library.js" />
+    <link rel="modulepreload" href="/config/exercise-names.js" />
+    <link rel="modulepreload" href="/config/training-config.js" />
+    <link rel="modulepreload" href="/db.js" />
+    <title>Gym 0.4.0</title>
   </head>
   <body>
     <div id="app">
       <main class="loading-screen">
         <div class="brand-mark" aria-hidden="true">G</div>
-        <p>Загружаем дневник…</p>
+        <p lang="ru">Загружаем дневник…</p><p lang="en">Loading your log…</p>
       </main>
     </div>
     <div id="toast-region" class="toast-region" aria-live="polite"></div>

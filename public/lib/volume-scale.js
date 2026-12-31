@@ -1,10 +1,11 @@
+import { uiText, uiLabel, uiFormat } from "./ui-language.js";
 // Coordinates use the same local calendar as chartTimestamp, independent of the host time zone.
-const DAY=86400000, OFFSET=10800000;
+const DAY=86400000, OFFSET=0;
 const dayStart=x=>Math.floor((x+OFFSET)/DAY)*DAY-OFFSET;
 const short=x=>new Date(x+OFFSET).toISOString().slice(0,10).split("-").reverse().join(".");
-const month=new Intl.DateTimeFormat("ru-RU",{month:"long",year:"numeric",timeZone:"UTC"});
+const month=uiFormat(Intl.DateTimeFormat, {month:"long",year:"numeric",timeZone:"UTC"});
 const labels={month:"по месяцам",week:"по неделям",day:"по дням",session:"по тренировкам"};
-const number=new Intl.NumberFormat("ru-RU",{maximumFractionDigits:2});
+const number=uiFormat(Intl.NumberFormat, {maximumFractionDigits:2});
 
 function bounds(x,unit) {
   const d=dayStart(x);
@@ -27,7 +28,7 @@ export function volumeScale(points,{min,max},key,width) {
   const days=(max-min+1)/DAY;
   const repeated=new Set(visible.map(p=>dayStart(p.x))).size!==visible.length;
   const unit=visible.length<2?"session":days>380?"month":days>93?"week":days>1.01 && repeated?"day":"session";
-  const label=labels[unit];
+  const label=uiLabel(labels[unit]);
   const span={month:28,week:7,day:1,session:1}[unit];
   const thickness=Math.max(1.5,Math.min(38,(width || 320)*0.76*span/Math.max(1,days)));
   if (unit==="session") return {data:visible,unit,label,thickness:visible.length===1?22:thickness};
@@ -46,7 +47,7 @@ export function volumeScale(points,{min,max},key,width) {
   }
   const data=Array.from(groups.values(),g=>{
     g.y=Math.round(g.y*1e6)/1e6;
-    g.valueLabel=number.format(g.y)+(key==="volume"?" кг":"")+" · тренировок "+g.count;
+    g.valueLabel=number.format(g.y)+(key==="volume"?uiText(" кг", " kg"):"")+uiText(" · тренировок ", " · workouts ")+g.count;
     return g;
   });
   return {data,unit,label,thickness};

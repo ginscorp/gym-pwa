@@ -100,58 +100,7 @@ export function createGymDatabase(filename, { uuidEnabled = false, v2Writes = fa
   if (!sessionColumns.some((column) => column.name === "duration_seconds")) {
     db.exec("ALTER TABLE sessions ADD COLUMN duration_seconds INTEGER");
   }
-  db.prepare(`
-    INSERT OR IGNORE INTO exercises (
-      exercise_id, exercise_name_en, exercise_name_ru, muscle_group,
-      equipment_type, default_variant, weight_rule, is_active
-    ) VALUES (
-      'ex_other_unclassified', 'Other / unclassified', 'Другое упражнение',
-      'Unclassified', 'other', 'temporary',
-      'weight_effective_kg = weight_input_kg', 1
-    )
-  `).run();
-  const legExtension = withExerciseNames({ exercise_id: "ex_leg_extension_technogym_pure" });
-  db.prepare(`
-    INSERT OR IGNORE INTO exercises (
-      exercise_id, exercise_name_en, exercise_name_ru, muscle_group,
-      equipment_type, default_variant, weight_rule, is_active
-    ) VALUES (
-      ?, ?, ?,
-      'Legs', 'plate_loaded', 'bilateral',
-      'weight_effective_kg = weight_input_kg (сумма установленных дисков)', 1
-    )
-  `).run(legExtension.exercise_id, legExtension.exercise_name_en, legExtension.exercise_name_ru);
-  db.prepare(`
-    INSERT OR IGNORE INTO exercises (
-      exercise_id, exercise_name_en, exercise_name_ru, muscle_group,
-      equipment_type, default_variant, weight_rule, is_active
-    ) VALUES (
-      'ex_smith_machine_squat_quadriceps',
-      'Smith Machine Squat (quadriceps emphasis)',
-      'Приседания в тренажёре Смита (акцент на квадрицепс)',
-      'Legs', 'smith_machine', 'quadriceps_emphasis',
-      'weight_effective_kg = weight_input_kg (общий рабочий вес)', 1
-    )
-  `).run();
-
-  const insertCatalogExercise = db.prepare(`
-    INSERT OR IGNORE INTO exercises (
-      exercise_id, exercise_name_en, exercise_name_ru, muscle_group,
-      equipment_type, default_variant, weight_rule, is_active
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 1)
-  `);
-  for (const [exercise_id, ...fields] of [
-    ["ex_close_grip_bench_press_smith", "Arms", "smith_machine", "close_grip", "weight_effective_kg = weight_input_kg (общий рабочий вес)"],
-    ["ex_leg_press_technogym", "Legs", "machine", "bilateral / обе ноги", "weight_effective_kg = weight_input_kg"],
-    ["ex_leg_curl_technogym", "Legs", "machine", "bilateral / обе ноги", "weight_effective_kg = weight_input_kg"],
-    ["ex_seated_row_plate_loaded", "Back", "plate_loaded", "seated / bilateral", "weight_effective_kg = weight_input_kg * 2 (вес записан на одной стороне)"],
-    ["ex_seated_row_plate_loaded_total", "Back", "plate_loaded", "seated / bilateral / total_load", "weight_effective_kg = weight_input_kg (общий вес на оба рычага)"],
-    ["ex_lat_pulldown_plate_loaded_total", "Back", "plate_loaded", "bilateral / total_load", "weight_effective_kg = weight_input_kg (общий вес на оба рычага)"]
-  ]) {
-    const names = withExerciseNames({ exercise_id });
-    insertCatalogExercise.run(exercise_id, names.exercise_name_en, names.exercise_name_ru, ...fields);
-  }
-
+  // Only the first-run launcher seeds demo exercises. Preserve every existing journal on upgrade.
   migrateSync(db, { activateV2: v2Writes });
 
   const selectExercises = db.prepare(`
@@ -324,7 +273,7 @@ export function createGymDatabase(filename, { uuidEnabled = false, v2Writes = fa
   `);
 
   function readMetadata() {
-    return { ...selectCounts.get(), sourceVersion: "gym_app_db_clean_v1/2026-06-13",
+    return { ...selectCounts.get(), sourceVersion: "demo-v1",
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", country: "Local", units: "kg" };
   }
 

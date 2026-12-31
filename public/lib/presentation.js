@@ -1,3 +1,4 @@
+import { uiText } from "./ui-language.js";
 export function weekActivity(today, sessions) {
   const date = new Date(`${today}T12:00:00Z`);
   date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
@@ -7,7 +8,7 @@ export function weekActivity(today, sessions) {
     const localDate = day.toISOString().slice(0, 10);
     return {
       date: localDate,
-      label: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"][index],
+      label: [uiText("Пн", "Mo"), uiText("Вт", "Tu"), uiText("Ср", "We"), uiText("Чт", "Th"), uiText("Пт", "Fr"), uiText("Сб", "Sa"), uiText("Вс", "Su")][index],
       day: day.getUTCDate(),
       today: localDate === today,
       future: localDate > today,

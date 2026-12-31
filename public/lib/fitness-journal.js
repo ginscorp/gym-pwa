@@ -1,3 +1,4 @@
+import { uiText } from "./ui-language.js";
 import { createFitnessArchive } from "./fitness-archive.js";
 import { validFitnessJournalRows } from "./fitness-journal-contract.js";
 
@@ -113,10 +114,10 @@ export function fitnessRowMarkup(row, esc, number, getTime) {
   const field=(label,value)=>value == null || value === "" ? "" : `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`;
   return `<li class="fitness-journal-row" ${cardio ? 'data-fitness-kind="cardio"' : `data-fitness-load="${attribute}"`}>
     <strong>${esc(row.exercise)}</strong>
-    <small>${cardio ? "Кардио" : esc(row.equipment)}</small>
-    <dl>${field("Число в графе веса",row.weight)}${field("Повторы в источнике",row.reps)}${field("Время в записи",historicalTimingText(getTime?.(row.id)))}</dl>
-    ${cardio ? "" : row.verifiedKg === null ? '<span class="small subtle">База нагрузки не подтверждена</span>' :
-      `<span class="small subtle">Подтверждено: ${number(row.verifiedKg)} кг · объём ${number(row.verifiedVolume)} кг</span>`}
+    <small>${cardio ? uiText("Кардио", "Cardio") : esc(row.equipment)}</small>
+    <dl>${field(uiText("Число в графе веса", "Recorded weight value"),row.weight)}${field(uiText("Повторы в источнике", "Recorded reps"),row.reps)}${field(uiText("Время в записи", "Recorded time"),historicalTimingText(getTime?.(row.id)))}</dl>
+    ${cardio ? "" : row.verifiedKg === null ? uiText("<span class=\"small subtle\">База нагрузки не подтверждена</span>", "<span class=\"small subtle\">Load basis unverified</span>") :
+      `<span class="small subtle">${uiText("Подтверждено", "Verified")}: ${number(row.verifiedKg)} ${uiText("кг · объём", "kg · volume")} ${number(row.verifiedVolume)} ${uiText("кг", "kg")}</span>`}
     ${row.note?.trim() ? `<p class="small fitness-journal-note">${esc(row.note)}</p>` : ""}
   </li>`;
 }

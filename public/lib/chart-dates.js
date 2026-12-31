@@ -1,19 +1,20 @@
+import { uiFormat, chartColor } from "./ui-language.js";
 const TIMEZONE = "UTC";
 const RANGE_EDGE = 86_400_000;
-const CHART_UTC_OFFSET = 3 * 3_600_000;
-const shortDate = new Intl.DateTimeFormat("ru-RU", { day:"2-digit", month:"short", timeZone:TIMEZONE });
-const shortDatedYear = new Intl.DateTimeFormat("ru-RU", { day:"2-digit", month:"short", year:"numeric", timeZone:TIMEZONE });
-const shortTime = new Intl.DateTimeFormat("ru-RU", { hour:"2-digit", minute:"2-digit", timeZone:TIMEZONE });
-const fullDate = new Intl.DateTimeFormat("ru-RU", { day:"numeric", month:"long", year:"numeric", timeZone:TIMEZONE });
+const CHART_UTC_OFFSET = 0;
+const shortDate = uiFormat(Intl.DateTimeFormat, { day:"2-digit", month:"short", timeZone:TIMEZONE });
+const shortDatedYear = uiFormat(Intl.DateTimeFormat, { day:"2-digit", month:"short", year:"numeric", timeZone:TIMEZONE });
+const shortTime = uiFormat(Intl.DateTimeFormat, { hour:"2-digit", minute:"2-digit", timeZone:TIMEZONE });
+const fullDate = uiFormat(Intl.DateTimeFormat, { day:"numeric", month:"long", year:"numeric", timeZone:TIMEZONE });
 
 function dayStart(date) {
-  return Date.parse(date + "T00:00:00+03:00");
+  return Date.parse(date + "T00:00:00Z");
 }
 
 export function chartTimestamp(point) {
   const time = /^\d{2}:\d{2}(?::\d{2})?$/.test(point.time) ? point.time : "00:00";
   const normalized = time.length === 5 ? time + ":00" : time;
-  return Date.parse(point.date + "T" + normalized + "+03:00");
+  return Date.parse(point.date + "T" + normalized + "Z");
 }
 
 export function chartDateRange({startDate,endDate}) {
@@ -48,4 +49,18 @@ export function chartSelectionRange(from, to) {
   const startDate = dateAt(Math.min(from, to));
   const endDate = dateAt(Math.max(from, to));
   return startDate !== endDate ? { startDate, endDate } : null;
+}
+
+// CSS pixels per observation. Only paint changes, never the series or hit targets.
+export function chartInk(count, width, radius = 4) {
+  const pitch = Math.max(1, width - 58) / Math.max(1, count);
+  const crowded = count > 1 && pitch < 10;
+  const dense = crowded && pitch < 3;
+  return {
+    pointRadius: dense ? 1.25 : crowded ? 2.25 : radius,
+    pointBorderWidth: crowded ? 0 : 1,
+    pointHitRadius: 10,
+    borderWidth: dense ? 0.65 : crowded ? 1.25 : 3,
+    borderColor: dense ? chartColor("rgba(255,181,71,.22)") : crowded ? chartColor("rgba(255,181,71,.62)") : chartColor("#ffb547"),
+  };
 }

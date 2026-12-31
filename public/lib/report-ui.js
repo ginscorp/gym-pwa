@@ -1,14 +1,17 @@
+import { uiText, uiLabel, uiLocale, uiFormat } from "./ui-language.js";
+import { reportForDisplay } from "./local-report.js";
 import { displayHistoricalSessionNote } from "./presentation.js";
 import { displaySetComment, formatTimeSpent } from "./workout-data.js?v=27";
 import { buildReport, catalogReportSnapshot, completedData, workoutsText, setsText, REPORT_PREFIX, REPORT_VERSION, reportCsv, shiftDate, validateRange, weeklyGoal, plural } from './reports.js?v=1';
 
 const esc = value => String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#039;');
-const num = value => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(value);
-const date = value => new Date(`${value}T12:00:00Z`).toLocaleDateString('ru-RU');
+const num = uiFormat(Intl.NumberFormat, { maximumFractionDigits: 1 }).format;
+const date = value => new Date(`${value}T12:00:00Z`).toLocaleDateString(uiLocale());
 const span = range => `${date(range.startDate)} — ${date(range.endDate)}`;
-const time = summary => summary.durationWorkouts ? `${summary.estimatedDurationWorkouts ? '≈ ' : ''}${num(summary.durationSeconds / 60)} мин` : 'Нет данных';
+const time = summary => summary.durationWorkouts ? `${summary.estimatedDurationWorkouts ? '≈ ' : ''}${num(summary.durationSeconds / 60)} ${uiText("мин", "min")}` : uiText("Нет данных", "No data");
 let ui = { preset: 'month', range: null, comment: '', activeRoute: null };
 let draftReport = null;
+
 
 export function setReportRange(range) { ui.range = { ...range }; ui.preset = 'custom'; ui.comment = ''; }
 
@@ -19,7 +22,7 @@ export function captureReportDraft() {
 
 export function recordsMarkup(report, limit = 6) {
   const names = new Map(report.exercises.map(e => [e.id, e.name]));
-  return `<div class="record-list">${report.records.slice(0,limit).map(r => `<a class="record-item" href="#/session/${esc(r.sessionId)}"><span class="record-gain">+${num(r.weight-r.previousWeight)} кг</span><span><strong>${esc(names.get(r.exerciseId) || r.exerciseId)}</strong><small>${num(r.weight)} кг × ${r.reps} · раньше ${num(r.previousWeight)} кг × ${r.reps}<br>${date(r.date)} · открыть подходы →</small></span></a>`).join('') || '<p class="inline-note">Новых рекордов веса на то же число повторений пока нет. Нужны результаты как минимум двух тренировок.</p>'}</div><p class="inline-note">Фактический эффективный вес в том же упражнении и на том же оборудовании. Расчётный максимум показан отдельно.</p>`;
+  return `<div class="record-list">${report.records.slice(0,limit).map(r => `<a class="record-item" href="#/session/${esc(r.sessionId)}"><span class="record-gain">+${num(r.weight-r.previousWeight)} ${uiText("кг", "kg")}</span><span><strong>${esc(names.get(r.exerciseId) || r.exerciseId)}</strong><small>${num(r.weight)} ${uiText("кг ×", "kg ×")} ${r.reps} · ${uiText("раньше", "previous")} ${num(r.previousWeight)} ${uiText("кг ×", "kg ×")} ${r.reps}<br>${date(r.date)} · ${uiText("открыть подходы", "open sets")} →</small></span></a>`).join('') || uiText("<p class=\"inline-note\">Новых рекордов веса на то же число повторений пока нет. Нужны результаты как минимум двух тренировок.</p>", "<p class=\"inline-note\">No new weight records for the same rep count yet. At least two workouts are needed.</p>")}</div><p class="inline-note">${uiText("Фактический эффективный вес в том же упражнении и на том же оборудовании. Расчётный максимум показан отдельно.", "Effective load for the same exercise and equipment. Estimated max is shown separately.")}</p>`;
 }
 
 const recordGain = record => record.weight - record.previousWeight;
@@ -31,10 +34,10 @@ function setLink(sessionId, setId) {
 
 function recordComparisonMarkup(record) {
   const { weight, previousWeight, reps, sessionId, setId, previousSessionId, previousSetId } = record;
-  return `<p class="report-record-comparison"><strong>${num(weight)} кг × ${esc(reps)}</strong><span>Раньше ${num(previousWeight)} кг × ${esc(reps)}</span></p>
+  return `<p class="report-record-comparison"><strong>${num(weight)} ${uiText("кг ×", "kg ×")} ${esc(reps)}</strong><span>${uiText("Раньше", "Previous")} ${num(previousWeight)} ${uiText("кг ×", "kg ×")} ${esc(reps)}</span></p>
     <div class="report-record-links">
-      <a class="text-link" href="${setLink(sessionId, setId)}">Новый подход ↗</a>
-      ${previousSessionId ? `<a class="text-link" href="${setLink(previousSessionId, previousSetId)}">Прежний подход ↗</a>` : ''}
+      <a class="text-link" href="${setLink(sessionId, setId)}">${uiText("Новый подход", "New set")} ↗</a>
+      ${previousSessionId ? `<a class="text-link" href="${setLink(previousSessionId, previousSetId)}">${uiText("Прежний подход", "Previous set")} ↗</a>` : ''}
     </div>`;
 }
 
@@ -54,17 +57,17 @@ function reportRecordsMarkup(report, groups) {
   const names = new Map(report.exercises.map(exercise => [exercise.id, exercise.name]));
   return `<div class="report-record-groups">${[...groups].map(([exerciseId, [lead, ...others]]) => `
     <article class="report-record-card" data-report-record="${esc(exerciseId)}">
-      <header><h4>${esc(names.get(exerciseId) || exerciseId)}</h4><span class="record-gain">+${num(recordGain(lead))} кг</span></header>
+      <header><h4>${esc(names.get(exerciseId) || exerciseId)}</h4><span class="record-gain">+${num(recordGain(lead))} ${uiText("кг", "kg")}</span></header>
       <time datetime="${esc(lead.date)}">${date(lead.date)}</time>
       ${recordComparisonMarkup(lead)}
       ${others.length ? `<details class="report-record-details">
-        <summary>Ещё ${others.length} ${plural(others.length, 'сравнение', 'сравнения', 'сравнений')}</summary>
+        <summary>${uiText("Ещё", "More")} ${others.length} ${plural(others.length, uiText("сравнение", "comparison"), uiText("сравнения", "comparisons"), uiText("сравнений", "comparisons"))}</summary>
         <ul>${others.map(record => `<li><div class="report-record-subheading">
-          <time datetime="${esc(record.date)}">${date(record.date)}</time><span class="record-gain">+${num(recordGain(record))} кг</span>
+          <time datetime="${esc(record.date)}">${date(record.date)}</time><span class="record-gain">+${num(recordGain(record))} ${uiText("кг", "kg")}</span>
         </div>${recordComparisonMarkup(record)}</li>`).join('')}</ul>
       </details>` : ''}
     </article>`).join('')}</div>
-    <p class="inline-note">Рекорды сравнивают эффективный вес при одинаковом числе повторений на сопоставимом оборудовании.</p>`;
+    <p class="inline-note">${uiText("Рекорды сравнивают эффективный вес при одинаковом числе повторений на сопоставимом оборудовании.", "Records compare effective loads for the same rep count on equivalent equipment.")}</p>`;
 }
 
 export function insightMarkup(report, target = 'report-sessions') {
@@ -87,27 +90,27 @@ export function reportSparkSvg(report, { distinguishSameDay = false } = {}) {
   const labelY = distinguishSameDay ? 155 : 157;
   const labels = showEndpoints ? `<text x="44" y="${labelY}" fill="#71818c" font-size="12">${esc(startLabel)}</text><text x="554" y="${labelY}" text-anchor="end" fill="#71818c" font-size="12">${esc(endLabel)}</text>` : '';
   const dayLabel = sameDay ? `<text x="299" y="${showEndpoints ? 175 : 155}" text-anchor="middle" fill="#71818c" font-size="12">${date(first.date)}</text>` : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 180" width="600" height="180" role="img" aria-label="Объём каждой тренировки в килограммах"><path d="M44 24V132H554" fill="none" stroke="#9aa8b1"/><polyline points="${coords.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#8a4a00" stroke-width="3"/>${coords.map(([x,y], index)=>{
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 180" width="600" height="180" role="img" aria-label="${uiText("Объём каждой тренировки в килограммах", "Workout volume in kilograms")}"><path d="M44 24V132H554" fill="none" stroke="#9aa8b1"/><polyline points="${coords.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#8a4a00" stroke-width="3"/>${coords.map(([x,y], index)=>{
     const point = points[index];
     const circle = `<circle cx="${x}" cy="${y}" r="3" fill="#8a4a00"`;
-    return distinguishSameDay ? `${circle}><title>Тренировка ${index + 1} · ${date(point.date)} ${esc(point.time)} · ${num(point.volume)} кг</title></circle>` : `${circle}/>`;
-  }).join('')}<text x="40" y="18" fill="#71818c" font-size="12">${num(max)} кг</text>${labels}${dayLabel}</svg>`;
+    return distinguishSameDay ? `${circle}><title>${uiText("Тренировка", "Workout")} ${index + 1} · ${date(point.date)} ${esc(point.time)} · ${num(point.volume)} ${uiText("кг", "kg")}</title></circle>` : `${circle}/>`;
+  }).join('')}<text x="40" y="18" fill="#71818c" font-size="12">${num(max)} ${uiText("кг", "kg")}</text>${labels}${dayLabel}</svg>`;
 }
 
 function reportVolumeMarkup(report) {
-  if (report.legacyOnly) return '<p class="inline-note">Единицы архивных весов не подтверждены.</p>';
+  if (report.legacyOnly) return uiText("<p class=\"inline-note\">Единицы архивных весов не подтверждены.</p>", "<p class=\"inline-note\">Historical weight units are unverified.</p>");
   const knownVolumes = report.sessions.filter(session => !session.legacy);
   if (knownVolumes.length === 1) {
     const session = knownVolumes[0];
     return `<a class="report-single-session" href="${setLink(session.id)}">
       <time datetime="${esc(session.date)}">${date(session.date)}</time>
-      <strong>${num(session.volume)} кг</strong>
-      <span>Открыть тренировку ↗</span>
+      <strong>${num(session.volume)} ${uiText("кг", "kg")}</strong>
+      <span>${uiText("Открыть тренировку", "Open workout")} ↗</span>
     </a>`;
   }
   const spark = reportSparkSvg(report, { distinguishSameDay: true });
-  if (!spark) return '<p class="inline-note">За выбранный период завершённых тренировок нет.</p>';
-  return `<div class="report-spark">${spark}</div><p class="inline-note">Одна точка — одна тренировка. Объём зависит от набора упражнений и сам по себе не означает рост силы.</p>`;
+  if (!spark) return uiText("<p class=\"inline-note\">За выбранный период завершённых тренировок нет.</p>", "<p class=\"inline-note\">No completed workouts in this period.</p>");
+  return `<div class="report-spark">${spark}</div><p class="inline-note">${uiText("Одна точка — одна тренировка. Объём зависит от набора упражнений и сам по себе не означает рост силы.", "One point per workout. Volume depends on exercise selection and does not directly measure strength gains.")}</p>`;
 }
 
 function reportVolumeText(report) {
@@ -120,71 +123,85 @@ function hasActivitySplit(coverage) {
 }
 
 function activityTotals(coverage) {
-  return `Всего записей: ${num(coverage.total)} · Силовые подходы: ${num(coverage.strength)} · Кардио: ${num(coverage.cardio)}`;
+  return `${uiText("Всего записей", "Total entries")}: ${num(coverage.total)} · ${uiText("Силовые подходы", "Strength sets")}: ${num(coverage.strength)} · ${uiText("Кардио", "Cardio")}: ${num(coverage.cardio)}`;
 }
 
 function historicalSummary(coverage) {
-  const linkage = `В составе известных тренировок: ${num(coverage.linked)}. `+
-    `Без установленной границы тренировки: ${num(coverage.unlinked)} (${num(coverage.daysWithoutSession)} дат). `;
-  const known = coverage.knownLoad ? `Подтверждённый исторический объём: ${num(coverage.verifiedVolume)} кг (${num(coverage.knownLoad)} подхода). ` : "";
+  const linkage = `${uiText("В составе известных тренировок", "In known workouts")}: ${num(coverage.linked)}. `+
+    `${uiText("Без установленной границы тренировки", "Unknown workout boundaries")}: ${num(coverage.unlinked)} (${num(coverage.daysWithoutSession)} ${uiText("дат).", "dates).")} `;
+  const known = coverage.knownLoad ? `${uiText("Подтверждённый исторический объём", "Verified historical volume")}: ${num(coverage.verifiedVolume)} ${uiText("кг", "kg")} (${num(coverage.knownLoad)} ${uiText("подхода).", "sets).")} ` : "";
   if (hasActivitySplit(coverage)) {
-    return `Исторических записей: ${num(coverage.entries)}. Силовые подходы: ${num(coverage.entries-coverage.cardio)}. Кардио: ${num(coverage.cardio)}. `+
-      `В составе известных тренировок: ${num(coverage.linked)}. `+
-      `Без установленной границы тренировки: ${num(coverage.unlinked)}. Затронуто дат: ${num(coverage.daysWithoutSession)}. `+ `Силовые подходы без подтверждённой нагрузки: ${num(coverage.unknownLoad)}. ` + known +
-      "График, время и рекорды используют сохранённые метрики тренировок.";
+    return `${uiText("Исторических записей", "Historical entries")}: ${num(coverage.entries)}. ${uiText("Силовые подходы", "Strength sets")}: ${num(coverage.entries-coverage.cardio)}. ${uiText("Кардио", "Cardio")}: ${num(coverage.cardio)}. `+
+      `${uiText("В составе известных тренировок", "In known workouts")}: ${num(coverage.linked)}. `+
+      `${uiText("Без установленной границы тренировки", "Unknown workout boundaries")}: ${num(coverage.unlinked)}. ${uiText("Затронуто дат", "Dates affected")}: ${num(coverage.daysWithoutSession)}. `+ `${uiText("Силовые подходы без подтверждённой нагрузки", "Strength sets without a verified load")}: ${num(coverage.unknownLoad)}. ` + known +
+      uiText("График, время и рекорды используют сохранённые метрики тренировок.", "Charts, time and records use saved workout metrics.");
   }
   // Saved version-1 reports from previous releases keep their original interpretation and totals.
-  return `Исторических записей: ${num(coverage.entries)}. `+linkage+
-    `Без подтверждённой нагрузки: ${num(coverage.unknownLoad)}. `+known+
-    "Исторические строки включены в число подходов. Неподтверждённый вес исключён из объёма. По этим строкам не рассчитываются время, рекорды или e1RM.";
+  return `${uiText("Исторических записей", "Historical entries")}: ${num(coverage.entries)}. `+linkage+
+    `${uiText("Без подтверждённой нагрузки", "Without verified load")}: ${num(coverage.unknownLoad)}. `+known+
+    uiText("Исторические строки включены в число подходов. Неподтверждённый вес исключён из объёма. По этим строкам не рассчитываются время, рекорды или e1RM.", "Historical entries count towards sets. Unverified weights are excluded from volume. These entries do not generate duration, records or e1RM.");
 }
 
 function reportSetLabel(report) {
-  return hasActivitySplit(report.historicalCoverage) ? "Силовые подходы" : "Подходы";
+  return hasActivitySplit(report.historicalCoverage) ? uiText("Силовые подходы", "Strength sets") : uiText("Подходы", "Sets");
 }
 
 function reportSetCount(report) {
   return report.historicalCoverage?.strength ?? report.historicalCoverage?.total ?? report.summary.sets;
 }
 
+// Group once for the paper and screen versions, preserving catalogue and input order.
+function reportDetails(report) {
+  const groups = new Map();
+  for (const row of report.rows) {
+    const [session, exercise] = row;
+    if (!groups.has(session)) groups.set(session, new Map());
+    const exercises = groups.get(session);
+    if (!exercises.has(exercise)) exercises.set(exercise, []);
+    exercises.get(exercise).push(row);
+  }
+  return groups;
+}
+
 function reportBody(report, saved) {
+  const details = reportDetails(report);
   const groups = groupReportRecords(report.records);
   return `<article class="report-document" id="report-document">
     <header class="report-overview">
-      <div class="report-heading"><p class="eyebrow">Gins Gym · ${saved ? 'Сохранённый отчёт' : 'Предпросмотр'}</p><h2>${esc(report.title)}</h2><p>${span(report.range)}</p></div>
+      <div class="report-heading"><p class="eyebrow">Gym · ${saved ? uiText("Сохранённый отчёт", "Saved report") : uiText("Предпросмотр", "Preview")}</p><h2>${esc(report.title)}</h2><p>${span(report.range)}</p></div>
       <dl class="report-kpis">
-        <div><dt>Тренировки</dt><dd>${report.summary.workouts}</dd></div>
+        <div><dt>${uiText("Тренировки", "Workouts")}</dt><dd>${report.summary.workouts}</dd></div>
         <div><dt>${reportSetLabel(report)}</dt><dd data-report-visible-sets>${reportSetCount(report)}</dd></div>
-        <div><dt>Объём, кг</dt><dd data-report-volume>${reportVolumeText(report)}</dd></div>
-        <div><dt>Время в зале</dt><dd>${report.summary.durationWorkouts ? `${report.summary.estimatedDurationWorkouts ? '≈ ' : ''}${formatTimeSpent(report.summary.durationSeconds)}` : '—'}</dd></div>
+        <div><dt>${uiText("Объём, кг", "Volume, kg")}</dt><dd data-report-volume>${reportVolumeText(report)}</dd></div>
+        <div><dt>${uiText("Время в зале", "Time in gym")}</dt><dd>${report.summary.durationWorkouts ? `${report.summary.estimatedDurationWorkouts ? '≈ ' : ''}${formatTimeSpent(report.summary.durationSeconds)}` : '—'}</dd></div>
       </dl>
       ${report.summary.durationWorkouts < report.summary.workouts || report.summary.estimatedDurationWorkouts ? `<p class="inline-note">
-        ${report.summary.durationWorkouts < report.summary.workouts ? `Время известно для ${report.summary.durationWorkouts} из ${report.summary.workouts} тренировок.` : ''}
-        ${report.summary.estimatedDurationWorkouts ? '≈ Обозначает приблизительное время.' : ''}
+        ${report.summary.durationWorkouts < report.summary.workouts ? `${uiText("Время известно для", "Time known for")} ${report.summary.durationWorkouts} ${uiText("из", "of")} ${report.summary.workouts} ${uiText("тренировок.", "workouts.")}` : ''}
+        ${report.summary.estimatedDurationWorkouts ? uiText("≈ Обозначает приблизительное время.", "≈ indicates estimated time.") : ''}
       </p>` : ''}
       ${hasActivitySplit(report.historicalCoverage) ? `<p class="inline-note" data-report-activity-totals>${esc(activityTotals(report.historicalCoverage))}</p>` : ""}
-      ${report.historicalCoverage ? `<p class="inline-note" data-historical-coverage>${esc(historicalSummary(report.historicalCoverage))}${hasActivitySplit(report.historicalCoverage) ? "" : " Объём выше, график и сравнение периодов используют сохранённые метрики тренировок."}</p>` : ""}
+      ${report.historicalCoverage ? `<p class="inline-note" data-historical-coverage>${esc(historicalSummary(report.historicalCoverage))}${hasActivitySplit(report.historicalCoverage) ? "" : uiText(" Объём выше, график и сравнение периодов используют сохранённые метрики тренировок.", " Volume, chart and comparisons use recorded workout metrics.")}</p>` : ""}
     </header>
     <div class="report-columns">
       <div class="report-flow">
-        <section class="report-section report-volume"><h3>Объём по тренировкам</h3>${reportVolumeMarkup(report)}</section>
-        <section class="report-section report-exercise-summary"><h3>Упражнения</h3><div class="report-table-scroll"><table class="report-table"><thead><tr><th>Упражнение</th><th>Подходы</th><th>Объём, кг</th><th>Лучший вес, кг</th><th>Сохранённый e1RM, кг</th></tr></thead><tbody>${report.exercises.map(e=>`<tr><th scope="row">${esc(e.name)}</th><td>${e.sets}${Number.isInteger(e.workSets) ? `<small class="report-working-cell">${e.workSets} раб.</small>` : ''}</td><td>${e.legacyOnly ? "—" : num(e.volume)}${!e.legacyOnly && Number.isFinite(e.workVolume) ? `<small class="report-working-cell">${num(e.workVolume)} раб.</small>` : ''}</td><td>${e.legacyOnly ? "—" : num(e.bestWeight)}</td><td>${e.e1rm == null ? '—' : num(e.e1rm)}${e.e1rmBasis ? `<small class="small subtle"> ${esc(e.e1rmBasis)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>${report.workSummary ? '<p class="inline-note">Рабочие подходы и объём — автоматическая оценка по данным на дату тренировки.</p>' : ''}<p class="inline-note">e1RM показывает сохранённую оценку. Веса сравниваются внутри одного упражнения на сопоставимом оборудовании.</p></section>
+        <section class="report-section report-volume"><h3>${uiText("Объём по тренировкам", "Volume by workout")}</h3>${reportVolumeMarkup(report)}</section>
+        <section class="report-section report-exercise-summary"><h3>${uiText("Упражнения", "Exercises")}</h3><div class="report-table-scroll"><table class="report-table"><thead><tr><th>${uiText("Упражнение", "Exercise")}</th><th>${uiText("Подходы", "Sets")}</th><th>${uiText("Объём, кг", "Volume, kg")}</th><th>${uiText("Лучший вес, кг", "Best weight, kg")}</th><th>${uiText("Сохранённый e1RM, кг", "Saved e1RM, kg")}</th></tr></thead><tbody>${report.exercises.map(e=>`<tr><th scope="row">${esc(e.name)}</th><td>${e.sets}${Number.isInteger(e.workSets) ? `<small class="report-working-cell">${e.workSets} ${uiText("раб.", "working")}</small>` : ''}</td><td>${e.legacyOnly ? "—" : num(e.volume)}${!e.legacyOnly && Number.isFinite(e.workVolume) ? `<small class="report-working-cell">${num(e.workVolume)} ${uiText("раб.", "working")}</small>` : ''}</td><td>${e.legacyOnly ? "—" : num(e.bestWeight)}</td><td>${e.e1rm == null ? '—' : num(e.e1rm)}${e.e1rmBasis ? `<small class="small subtle"> ${esc(e.e1rmBasis)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>${report.workSummary ? uiText("<p class=\"inline-note\">Рабочие подходы и объём — автоматическая оценка по данным на дату тренировки.</p>", "<p class=\"inline-note\">Working sets and volume are estimates based on data available on the workout date.</p>") : ''}<p class="inline-note">e1RM ${uiText("показывает сохранённую оценку. Веса сравниваются внутри одного упражнения на сопоставимом оборудовании.", "shows the saved estimate. Compare the same exercise on equivalent equipment.")}</p></section>
       </div>
       <div class="report-flow">
-        <section class="report-section report-insights"><h3>Что изменилось</h3>${insightMarkup(report)}</section>
+        <section class="report-section report-insights"><h3>${uiText("Что изменилось", "What changed")}</h3>${insightMarkup(report)}</section>
         <section class="report-section" id="report-previous">
-          <h3>Сравнение периодов</h3>
+          <h3>${uiText("Сравнение периодов", "Compare periods")}</h3>
           ${report.previous ? `<dl class="report-comparison-values">
             <div><dt>${span(report.previousRange)}</dt><dd>${workoutsText(report.previous.workouts)} · ${setsText(report.previous.sets)}</dd></div>
             <div><dt>${span(report.range)}</dt><dd>${workoutsText(report.summary.workouts)} · ${setsText(report.summary.sets)}</dd></div>
-          </dl>${report.previousSessions?.length ? `<details class="report-previous-sources"><summary>Тренировки предыдущего периода</summary>${report.previousSessions.map(s=>`<a class="text-link previous-source" href="#/session/${esc(s.id)}">${date(s.date)} · ${esc(s.time?.slice(0,5))} →</a>`).join('')}</details>` : ''}` : `<p class="inline-note">${report.sessionId ? 'Отчёт об одной тренировке. Сравнения с личными рекордами — ниже.' : 'До выбранного периода недостаточно истории для сопоставления равных интервалов.'}</p>`}
+          </dl>${report.previousSessions?.length ? `<details class="report-previous-sources"><summary>${uiText("Тренировки предыдущего периода", "Workouts in the previous period")}</summary>${report.previousSessions.map(s=>`<a class="text-link previous-source" href="#/session/${esc(s.id)}">${date(s.date)} · ${esc(s.time?.slice(0,5))} →</a>`).join('')}</details>` : ''}` : `<p class="inline-note">${report.sessionId ? uiText("Отчёт об одной тренировке. Сравнения с личными рекордами — ниже.", "Single workout report. See record comparisons below.") : uiText("До выбранного периода недостаточно истории для сопоставления равных интервалов.", "There is not enough earlier history to compare equal periods.")}</p>`}
         </section>
-        <section class="report-section" id="report-records"><h3>Личные рекорды <span class="small subtle">${groups.size}</span></h3>${groups.size ? reportRecordsMarkup(report, groups) : recordsMarkup(report, 0)}</section>
-        <section class="report-section" id="report-sessions"><h3>Тренировки и подходы</h3>${report.sessions.map(s=>`<details class="report-session"><summary><span><strong>${date(s.date)}</strong> <small>${esc(s.time)}</small></span><b>${s.legacy ? "—" : `${num(s.volume)} кг`}</b></summary><a class="text-link" href="#/session/${esc(s.id)}">Открыть в дневнике →</a><p>${esc(displayHistoricalSessionNote(s.comment))}</p>${report.exercises.filter(e=>report.rows.some(r=>r[0]===s.id && r[1]===e.id)).map(e=>`<div class="report-exercise"><strong>${esc(e.name)}</strong><ul>${report.rows.filter(r=>r[0]===s.id && r[1]===e.id).map(r=>`<li>№ ${r[8] ?? r[2] ?? "—"}${r[8] != null ? ` <small class="set-source-number">Исходный № ${r[2] ?? "—"}</small>` : ""} · ${s.legacy ? `Повторы: ${r[5]}` : `${num(r[4])} кг × ${r[5]}`}${Number(r[3]) !== Number(r[4]) ? ` (ввод: ${num(r[3])} кг)` : ''}${r[7] ? ` · ${esc(displaySetComment(r[7]))}` : ''}</li>`).join('')}</ul></div>`).join('')}</details>`).join('') || '<p>Тренировок нет.</p>'}</section>
+        <section class="report-section" id="report-records"><h3>${uiText("Личные рекорды", "Personal records")} <span class="small subtle">${groups.size}</span></h3>${groups.size ? reportRecordsMarkup(report, groups) : recordsMarkup(report, 0)}</section>
+        <section class="report-section" id="report-sessions"><h3>${uiText("Тренировки и подходы", "Workouts and sets")}</h3>${report.sessions.map(s=>`<details class="report-session"><summary><span><strong>${date(s.date)}</strong> <small>${esc(s.time)}</small></span><b>${s.legacy ? "—" : `${num(s.volume)} ${uiText("кг", "kg")}`}</b></summary><a class="text-link" href="#/session/${esc(s.id)}">${uiText("Открыть в дневнике", "Open in journal")} →</a><p>${esc(displayHistoricalSessionNote(s.comment))}</p>${report.exercises.filter(e=>details.get(s.id)?.has(e.id)).map(e=>`<div class="report-exercise"><strong>${esc(e.name)}</strong><ul>${details.get(s.id).get(e.id).map(r=>`<li>№ ${r[8] ?? r[2] ?? "—"}${r[8] != null ? ` <small class="set-source-number">${uiText("Исходный №", "Original no.")} ${r[2] ?? "—"}</small>` : ""} · ${s.legacy ? `${uiText("Повторы", "Reps")}: ${r[5]}` : `${num(r[4])} ${uiText("кг ×", "kg ×")} ${r[5]}`}${Number(r[3]) !== Number(r[4]) ? ` (${uiText("ввод", "input")}: ${num(r[3])} ${uiText("кг)", "kg)")}` : ''}${r[7] ? ` · ${esc(displaySetComment(r[7]))}` : ''}</li>`).join('')}</ul></div>`).join('')}</details>`).join('') || uiText("<p>Тренировок нет.</p>", "<p>No workouts.</p>")}</section>
       </div>
     </div>
-    ${report.comment ? `<section class="report-section"><h3>Мой комментарий</h3><p class="report-comment-text">${esc(report.comment)}</p></section>` : ''}
-    <p class="inline-note report-stamp">Создан ${new Date(report.createdAt).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })} МСК · расчёты v${report.version}. ${saved ? 'Цифры зафиксированы на момент сохранения.' : 'После сохранения цифры останутся зафиксированы.'}</p>
+    ${report.comment ? `<section class="report-section"><h3>${uiText("Мой комментарий", "My comment")}</h3><p class="report-comment-text">${esc(report.comment)}</p></section>` : ''}
+    <p class="inline-note report-stamp">${uiText("Создан", "Created")} ${new Date(report.createdAt).toLocaleString(uiLocale())} ${uiText("· расчёты v", "· calculations v")}${report.version}. ${saved ? uiText("Цифры зафиксированы на момент сохранения.", "Values reflect the date this report was saved.") : uiText("После сохранения цифры останутся зафиксированы.", "Saving the report will freeze its values.")}</p>
   </article>`;
 }
 
@@ -192,23 +209,24 @@ export function reportsView(state, today, routeId, header) {
   const routeKey = routeId || 'new';
   if (ui.activeRoute !== routeKey) { ui.activeRoute = routeKey; ui.comment = ''; }
   const saved = routeId?.startsWith(REPORT_PREFIX) ? state.settings[routeId] : null;
-  if (routeId?.startsWith(REPORT_PREFIX) && (!saved || saved.version !== REPORT_VERSION)) return `<section class="screen">${header}<h2>Отчёт не найден</h2><a href="#/reports">Все отчёты</a></section>`;
+  if (routeId?.startsWith(REPORT_PREFIX) && (!saved || saved.version !== REPORT_VERSION)) return `<section class="screen">${header}<h2>${uiText("Отчёт не найден", "Report not found")}</h2><a href="#/reports">${uiText("Все отчёты", "All reports")}</a></section>`;
   const session = routeId?.startsWith('ses_') ? state.sessions.find(s=>s.session_id===routeId && s.session_id!==state.currentWorkout?.session_id) : null;
-  if (routeId?.startsWith('ses_') && !session) return `<section class="screen">${header}<h2>Завершённая тренировка не найдена</h2><a href="#/reports">Все отчёты</a></section>`;
+  if (routeId?.startsWith('ses_') && !session) return `<section class="screen">${header}<h2>${uiText("Завершённая тренировка не найдена", "Completed workout not found")}</h2><a href="#/reports">${uiText("Все отчёты", "All reports")}</a></section>`;
   const monthRange = { startDate: `${today.slice(0,7)}-01`, endDate: today };
   const range = session ? { startDate: session.local_date, endDate: session.local_date } : ui.range || monthRange;
-  const report = saved ? catalogReportSnapshot(saved) : buildReport(state, { range, sessionId: session?.session_id, title: session ? 'Итоги тренировки' : ui.preset === 'week' ? 'Итоги недели' : ui.preset === 'month' ? 'Итоги месяца' : 'Итоги периода', comment: ui.comment });
-  draftReport = report;
+  const canonicalReport = saved ? catalogReportSnapshot(saved) : buildReport(state, { range, sessionId: session?.session_id, title: session ? 'Итоги тренировки' : ui.preset === 'week' ? 'Итоги недели' : ui.preset === 'month' ? 'Итоги месяца' : 'Итоги периода', comment: ui.comment });
+  draftReport = canonicalReport;
+  const report = reportForDisplay(canonicalReport);
   const reports = Object.entries(state.settings).filter(([key,value])=>key.startsWith(REPORT_PREFIX) && value?.version===REPORT_VERSION).sort((a,b)=>b[1].createdAt.localeCompare(a[1].createdAt));
   return `<section class="screen reports-screen">${header}
-    <div class="reports-layout"><aside class="report-tools" aria-label="Период и экспорт">
-      ${!saved && !session ? `<section class="card section report-period"><h2>Период отчёта</h2><div class="segmented-control report-presets" role="group" aria-label="Период отчёта">${[['week','Эта неделя'],['month','Этот месяц'],['previous','Прошлый месяц']].map(([id,label])=>`<button type="button" data-report-preset="${id}" aria-pressed="${ui.preset===id}" class="${ui.preset===id?'active':''}">${label}</button>`).join('')}</div><form id="report-range-form" class="date-range-form"><label>С<span class="date-range-control"><input type="date" name="start" id="report-start" value="${range.startDate}" max="${today}" required></span></label><label>По<span class="date-range-control"><input type="date" name="end" id="report-end" value="${range.endDate}" max="${today}" required></span></label><button class="button secondary" type="submit">Показать</button></form></section>` : ''}
-      <section class="card report-export"><h2>Экспорт</h2><div class="report-actions"><button class="button secondary" id="report-csv" type="button">Скачать CSV</button>${saved ? '<a class="button secondary" href="#/reports">Новый отчёт</a>' : ''}</div>
+    <div class="reports-layout"><aside class="report-tools" aria-label="${uiText("Период и экспорт", "Period and export")}">
+      ${!saved && !session ? `<section class="card section report-period"><h2>${uiText("Период отчёта", "Report period")}</h2><div class="segmented-control report-presets" role="group" aria-label="${uiText("Период отчёта", "Report period")}">${[['week',uiText("Эта неделя", "This week")],['month',uiText("Этот месяц", "This month")],['previous',uiText("Прошлый месяц", "Last month")]].map(([id,label])=>`<button type="button" data-report-preset="${id}" aria-pressed="${ui.preset===id}" class="${ui.preset===id?'active':''}">${label}</button>`).join('')}</div><form id="report-range-form" class="date-range-form"><label>${uiText("С", "From")}<span class="date-range-control"><input type="date" name="start" id="report-start" value="${range.startDate}" max="${today}" required></span></label><label>${uiText("По", "To")}<span class="date-range-control"><input type="date" name="end" id="report-end" value="${range.endDate}" max="${today}" required></span></label><button class="button secondary" type="submit">${uiText("Показать", "Show")}</button></form></section>` : ''}
+      <section class="card report-export"><h2>${uiText("Экспорт", "Export")}</h2><div class="report-actions"><button class="button secondary" id="report-csv" type="button">${uiText("Скачать CSV", "Download CSV")}</button>${saved ? uiText("<a class=\"button secondary\" href=\"#/reports\">Новый отчёт</a>", "<a class=\"button secondary\" href=\"#/reports\">New report</a>") : ''}</div>
       </section>
     </aside><div class="report-main">
       ${reportBody(report, Boolean(saved))}
-      ${!saved ? `<form id="save-report-form" class="card section"><label for="report-comment">Мой комментарий к отчёту</label><textarea id="report-comment" maxlength="2000" rows="3" placeholder="Как прошёл этот период?">${esc(ui.comment)}</textarea><button class="button" type="submit">Сохранить отчёт</button><p class="inline-note">Сохранится на устройстве и синхронизируется с сервером при подключении.</p></form>` : ''}
-    </div><aside class="report-library card"><h2>Сохранённые отчёты</h2><p class="inline-note">${reports.length} в архиве</p>${reports.map(([key,r])=>`<a class="report-library-item ${key===routeId?'active':''}" href="#/reports/${esc(key)}"><strong>${esc(r.title)}</strong><span>${span(r.range)}</span><small>${new Date(r.createdAt).toLocaleDateString('ru-RU')} · ${workoutsText(r.summary.workouts)}</small></a>`).join('') || '<p class="inline-note">Сохрани первый отчёт — он появится здесь.</p>'}</aside></div></section>`;
+      ${!saved ? `<form id="save-report-form" class="card section"><label for="report-comment">${uiText("Мой комментарий к отчёту", "My report notes")}</label><textarea id="report-comment" maxlength="2000" rows="3" placeholder="${uiText("Как прошёл этот период?", "How was this period?")}">${esc(ui.comment)}</textarea><button class="button" type="submit">${uiText("Сохранить отчёт", "Save report")}</button><p class="inline-note">${uiText("Сохранится на устройстве и синхронизируется с сервером при подключении.", "Saved locally and synced with the server when connected.")}</p></form>` : ''}
+    </div><aside class="report-library card"><h2>${uiText("Сохранённые отчёты", "Saved reports")}</h2><p class="inline-note">${reports.length} ${uiText("в архиве", "saved")}</p>${reports.map(([key,r])=>`<a class="report-library-item ${key===routeId?'active':''}" href="#/reports/${esc(key)}"><strong>${esc(uiLabel(r.title))}</strong><span>${span(r.range)}</span><small>${new Date(r.createdAt).toLocaleDateString(uiLocale())} · ${workoutsText(r.summary.workouts)}</small></a>`).join('') || uiText("<p class=\"inline-note\">Сохрани первый отчёт — он появится здесь.</p>", "<p class=\"inline-note\">Your first saved report will appear here.</p>")}</aside></div></section>`;
 }
 
 export function downloadBlob(blob, filename) {
@@ -229,7 +247,7 @@ function arrangeReportTools() {
   } else if (!previous) {
     const group=document.createElement("details");
     group.className="quick-tool report-more";
-    group.innerHTML="<summary>Свои даты и экспорт</summary>";
+    group.innerHTML=uiText("<summary>Свои даты и экспорт</summary>", "<summary>Custom dates and export</summary>");
     group.open=Boolean(ui.toolsOpen);
     group.append(panel.querySelector("form"),document.querySelector(".report-export"));
     panel.after(group);
@@ -250,10 +268,10 @@ export function wireReports({ state, today, rerender, saveSetting, reload, sync,
   }));
   document.querySelector('#report-range-form')?.addEventListener('submit',event=>{event.preventDefault();try {const form=new FormData(event.currentTarget);ui.range=validateRange({startDate:form.get('start'),endDate:form.get('end')},today);ui.preset='custom';ui.toolsOpen=false;rerender();}catch(e){error(e);}});
   const currentDraft=()=>({...draftReport,comment:document.querySelector('#report-comment')?.value ?? draftReport.comment});
-  document.querySelector('#report-csv')?.addEventListener('click',()=>downloadBlob(new Blob([reportCsv(currentDraft())],{type:'text/csv;charset=utf-8'}),`gins-gym-${draftReport.range.startDate}-${draftReport.range.endDate}.csv`));
+  document.querySelector('#report-csv')?.addEventListener('click',()=>downloadBlob(new Blob([reportCsv(reportForDisplay(currentDraft()))],{type:'text/csv;charset=utf-8'}),`gym-${draftReport.range.startDate}-${draftReport.range.endDate}.csv`));
   document.querySelector('#save-report-form')?.addEventListener('submit',async event=>{
     event.preventDefault();const button=event.currentTarget.querySelector('button');button.disabled=true;
-    try {const id=REPORT_PREFIX+crypto.randomUUID();const report={...currentDraft(),id,createdAt:new Date().toISOString()};if(new TextEncoder().encode(JSON.stringify(report)).length>600000)throw new Error('Для сохранения выбери более короткий период. Доступна выгрузка CSV.');await saveSetting(id,report);ui.comment='';await reload();location.hash=`#/reports/${id}`;rerender();toast('Отчёт сохранён');sync().catch(error);}catch(e){button.disabled=false;error(e);}
+    try {const id=REPORT_PREFIX+crypto.randomUUID();const report={...currentDraft(),id,createdAt:new Date().toISOString()};if(new TextEncoder().encode(JSON.stringify(report)).length>600000)throw new Error(uiText("Для сохранения выбери более короткий период. Можно скачать CSV.", "Choose a shorter period to save the report. You can still export a CSV."));await saveSetting(id,report);ui.comment='';await reload();location.hash=`#/reports/${id}`;rerender();toast(uiText("Отчёт сохранён", "Report saved"));sync().catch(error);}catch(e){button.disabled=false;error(e);}
   });
 }
 

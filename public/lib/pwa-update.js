@@ -1,3 +1,4 @@
+import { uiText } from "./ui-language.js";
 function ask(worker, message, timeout=2500) {
   return new Promise(resolve=>{
     const channel=new MessageChannel();
@@ -10,28 +11,27 @@ function ask(worker, message, timeout=2500) {
 
 export async function setupPwa({safe,ready,flush,compatible,show,chartReady}) {
   if (!("serviceWorker" in navigator) || !new URL(import.meta.url).pathname.startsWith("/assets/")) return;
-  let registration;
   navigator.serviceWorker.addEventListener("message",event=>{
     if (event.data?.type==="CHECK_UPDATE_SAFETY") {
       event.ports[0]?.postMessage({challenge:event.data.challenge,safe:safe()});
     }
     if (event.data?.type==="UPDATE_READY") offer();
   });
-  registration=await navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"});
+  const registration=await navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"});
   function offer() {
-    if (navigator.serviceWorker.controller && registration?.waiting) show("Доступно обновление",apply);
+    if (navigator.serviceWorker.controller && registration.waiting) show(uiText("Доступно обновление", "Update available"),apply);
   }
   async function apply() {
-    if (!safe()) {show("Обновление доступно после тренировки",apply);return;}
+    if (!safe()) {show(uiText("Обновление доступно после тренировки", "Update available after your workout"),apply);return;}
     await flush();
-    if (!await compatible()) {show("Не удалось проверить совместимость обновления",apply);return;}
+    if (!await compatible()) {show(uiText("Не удалось проверить совместимость обновления", "Could not check update compatibility"),apply);return;}
     const waiting=registration.waiting;
     if (!waiting) return;
     const result=await ask(waiting,{type:"APPLY_UPDATE"},3600);
-    if (!result?.ok) {show("Закрой другие вкладки Gym и повтори после тренировки",apply);return;}
-    show("Обновление применено. Открыть новую версию",()=>{
+    if (!result?.ok) {show(uiText("Закрой другие вкладки Gym и повтори после тренировки", "Close other Gym tabs and retry after your workout"),apply);return;}
+    show(uiText("Обновление применено. Открыть новую версию", "Updated. Open the new version"),()=>{
       if (safe()) location.reload();
-      else show("Обновление доступно после тренировки",()=>{if (safe()) location.reload();});
+      else show(uiText("Обновление доступно после тренировки", "Update available after your workout"),()=>{if (safe()) location.reload();});
     });
   }
   registration.addEventListener("updatefound",()=>{

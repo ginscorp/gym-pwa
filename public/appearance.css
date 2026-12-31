@@ -1,0 +1,314 @@
+/* Classic amber at night inherits the original palette and surfaces. */
+:root[lang=ru] .loading-screen [lang=en], :root[lang=en] .loading-screen [lang=ru] { display:none }
+:root[data-theme=titan] {
+  --bg:#0c1423; --surface:#162135; --surface-2:#1d2b42; --surface-3:#23334d; --line:#31415b;
+  --text:#f4f7ff; --muted:#b4c1d9; --accent:#94baff; --accent-strong:#bdd4ff; --accent-ink:#0c203f;
+  --accent-soft:#27416c; --accent-pressed:#76a4fb; --comparison:#73ddd3; --success:#72e3b2;
+  --control-border:#5c7393; --glass:#121f34f2; --warning:#ffc474; --danger:#ff989d;
+  --action:#2455e0; --action-ink:#fff; --edge:#214ecb; --mist:#1c2b45;
+  --shadow:0 6px 26px #050c1b33; --radius:22px; --control-radius:15px;
+}
+:root[data-mode=light] {
+  color-scheme:light; --bg:#f8f6f1; --surface:#fff; --surface-2:#f6f4f0; --surface-3:#edeae4;
+  --line:#e4dfd5; --text:#231e19; --muted:#6b6259; --accent:#914700; --accent-strong:#803c00;
+  --accent-ink:#fff; --accent-soft:#ffedce; --accent-pressed:#713a09; --success:#006b50;
+  --control-border:#b3ada3; --comparison:#086668; --warning:#925000; --danger:#b32b37;
+  --glass:#fffffff5; --shadow:0 5px 19px #4827040a,0 1px 3px #37190305;
+  --action:#ffb547; --action-ink:#251500; --edge:#f5a43c; --mist:#fffdfa;
+}
+:root[data-theme=titan][data-mode=light] {
+  --bg:#f1f4f9; --surface:#fff; --surface-2:#f5f7fc; --surface-3:#eaf0fa; --line:#e0e6f0;
+  --text:#111d36; --muted:#536380; --accent:#174bd6; --accent-strong:#143996;
+  --accent-soft:#e9f0ff; --accent-pressed:#0d39b8; --comparison:#00756d;
+  --control-border:#aab8cf; --action:#1749da; --action-ink:#fff; --edge:#103bbf; --mist:#fbfdff;
+  --shadow:0 7px 21px #1a32680b,0 1px 3px #1b29550a;
+}
+:root[data-theme=titan] .brand-mark, .look-icon.titan { background:url("/icons/titan-64.png") center/cover no-repeat; color:transparent }
+.look-icon.amber { background:url("/icons/icon.svg") center/cover no-repeat }
+.appearance-panel { margin:clamp(16px,1.4vw,36px) 0; padding:clamp(16px,1.6vw,48px) }
+.look-heading, .look-grid, .look-options, .look-choice { display:flex; align-items:center }
+.look-heading { flex-wrap:wrap; gap:4px 12px; justify-content:space-between; margin-block-end:clamp(14px,1vw,26px) }
+.look-heading h2 { margin:0; font-size:clamp(19px,1.26vw,38px); letter-spacing:-.03em }
+.look-heading small, .look-grid legend { color:var(--muted); font-size:clamp(13px,.8vw,22px) }
+.look-grid { display:grid; grid-template-columns: minmax(0,1.25fr) repeat(2,minmax(0,1fr)); gap:clamp(16px,1.5vw,36px) }
+.look-grid fieldset { margin:0; padding:0; min-width:0; border:0 }
+.look-grid legend { font-weight:600; padding:0; margin-bottom:7px }
+.look-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; border-radius:16px; padding:4px; background:var(--bg) }
+.look-choice { cursor:pointer; padding:7px 9px; min-height:clamp(48px,3vw,74px); font:inherit; font-size:clamp(14px,.89vw,26px); font-weight:630; border-radius:13px;
+  justify-content:center; gap:7px; color:var(--muted); border:1px solid transparent; background:transparent }
+.look-choice[aria-pressed=true] { border-color:color-mix(in srgb,var(--accent) 42%,transparent); background:var(--accent-soft); color:var(--accent) }
+.look-choice svg { display:block; width:1.28em; height:1.28em; flex-shrink:0 }
+.look-choice .look-check { width:1.12em; stroke-width:2.6 }
+.look-choice[aria-pressed=false] .look-check { visibility:hidden }
+.look-icon { display:block; width:2.03em; height:2.03em; border-radius:27%; flex-shrink:0 }
+@media(max-width:1023px) { .look-grid { grid-template-columns:minmax(0,1fr) } }
+@media(max-width:365px) { .look-choice { gap:5px; padding-inline:4px } .look-choice .look-check { display:none } }
+:root:is([data-theme=titan],[data-mode=light]) body { background:var(--bg); color:var(--text); -webkit-font-smoothing:antialiased }
+:root:is([data-theme=titan],[data-mode=light]) .app-header { --app-header-background:var(--surface) }
+:root:is([data-theme=titan],[data-mode=light]) .app-header::before { background:var(--surface); border-bottom:1px solid var(--line) }
+:root:is([data-theme=titan],[data-mode=light]) :is(.card, .hero-card, .workout-panel, .metric, .journal-month, .template-card,
+    .plan-manager, .add-exercise-panel, .set-row, .report-document, .view-switch):not(.section-cover) {
+  --panel-start:var(--mist); --panel-mid:var(--surface); --panel-end:var(--surface);
+  background:var(--surface); border-color:var(--line); box-shadow:var(--shadow);
+}
+:root:is([data-theme=titan],[data-mode=light]) :is(.correction,.toast,.expanded-chart,.set-save-dock,.session-stats>div,.settings-details,.recent-set,.plan-editor,.workout-shell,.workout-topline:not(.section-cover)) {
+  background:var(--surface); border-color:var(--line); color:var(--text);
+}
+:root:is([data-theme=titan],[data-mode=light]) :is(.record-gain,.badge,.status-badge,.nav-item.active,.rhythm-picker[aria-pressed=true]) {
+  background:var(--accent-soft); color:var(--accent);
+}
+:root:is([data-theme=titan],[data-mode=light]) .button:not(.ghost,.secondary,.danger,.danger-text,.correct-set,.text-button,[data-action=delete]) {
+  background:var(--action); color:var(--action-ink); border-color:transparent; box-shadow:none;
+}
+:root:is([data-theme=titan],[data-mode=light]) #save-set {
+  background:linear-gradient(112deg,var(--action),var(--edge)); color:var(--action-ink)
+}
+:root:is([data-theme=titan],[data-mode=light]) :is(.set-entry .stepper,.set-entry .stepper .icon-button,.session-sets,.toggle-row) {
+  background:var(--surface-2); border-color:var(--line);
+}
+:root:is([data-theme=titan],[data-mode=light]) .set-entry .stepper .icon-button {color:var(--accent)}
+:root:is([data-theme=titan],[data-mode=light]) :is(.calendar-date,.calendar-legend-swatch,.rhythm-date).level-1 {background:var(--accent-soft); color:var(--accent)}
+:root:is([data-theme=titan],[data-mode=light]) :is(.calendar-date,.calendar-legend-swatch,.rhythm-date).level-2 {background:color-mix(in srgb,var(--accent) 30%,var(--surface)); color:var(--text)}
+:root:is([data-theme=titan],[data-mode=light]) :is(.calendar-date,.calendar-legend-swatch,.rhythm-date).level-3 {background:color-mix(in srgb,var(--accent) 92%,var(--surface)); color:var(--accent-ink)}
+:root:is([data-theme=titan],[data-mode=light]) .rhythm-date.no-source {background:var(--bg);color:var(--muted)}
+@media(max-width:899px){
+  :root:is([data-theme=titan],[data-mode=light]) .bottom-nav { background:var(--glass); border-color:var(--line); box-shadow:0 4px 22px #0915331a }
+}
+:root[data-mode=light] .section-cover {
+ --text:#fff; --muted:#efe8e0; --accent:#ffcb77; --accent-ink:#21190c; --surface:#272429; --surface-2:#322d2b; --surface-3:#423732; --line:#ffffff2e;
+ --control-border:#ffffff70; --accent-soft:#563e23; color:#fff; color-scheme:dark;
+}
+:root[data-theme=titan] .section-cover {
+  --text:#fff; --muted:#d0dfff; --accent:#b4d2ff; --accent-ink:#0b266a; --surface:#152c60; --surface-2:#182f66; --surface-3:#203c77; --line:#ffffff29; --accent-soft:#1c3e89;
+  color:#fff; color-scheme:dark; border-color:#193888; background-color:#061856;
+
+  background-repeat:no-repeat;
+  box-shadow:var(--shadow);
+}
+:root[data-theme=titan] .section-masthead .screen-lead { color:var(--muted); max-width:67% }
+:root[data-theme=titan] :is(.cover-progress,.cover-reports) { --cover-image:url("/art/titan-graph.webp") }
+:root[data-theme=titan] :is(.cover-settings,.cover-history) { --cover-image:url("/art/titan-plates.webp") }
+:root[data-theme=titan] .cover-exercises { --cover-image:url("/art/titan-kettle.webp") }
+:root[data-theme=titan] .cover-workout { --cover-image:url("/art/titan-lift.webp") }
+:root[data-theme=titan] .cover-today { --cover-image:url("/art/titan-dumbbell-small.webp") }
+:root[data-theme=titan] .dashboard-heading { display:flex; align-items:center; justify-content:space-between; gap:8px }
+:root[data-theme=titan] .dashboard-heading .screen-title { order:-1; font-size:clamp(30px,3.3vw,78px); margin:0 }
+:root[data-theme=titan] .dashboard-heading .eyebrow {color:var(--text); font-weight:600; background:var(--surface); border:1px solid var(--line); padding:.8em 1em; margin:0; border-radius:999px; text-transform:none; letter-spacing:0; font-size:clamp(12px,.85vw,22px)}
+:root[data-theme=titan] .dashboard-start.section-cover {
+  display:flex; flex-direction:column; padding:clamp(18px,2.4vw,78px); min-height:clamp(215px,27vw,720px); gap:0;
+}
+:root[data-theme=titan] .dashboard-start .section-heading {margin:0; justify-content:start; gap:6px; flex-direction:row-reverse; width:fit-content}
+:root[data-theme=titan] .dashboard-start .section-heading .ui-icon {display:block; color:#d5e0ff; width:19px;height:19px; flex-basis:19px}
+:root[data-theme=titan] .dashboard-start .badge {color:#dae6ff; font-weight:650; letter-spacing:.09em; text-transform:uppercase; background:transparent; padding:0; font-size:clamp(10px,.72vw,20px)}
+:root[data-theme=titan] .dashboard-plan-body {display:flex; flex:1; margin:0}
+:root[data-theme=titan] .dashboard-plan-action { flex:1; display:grid; height:auto; max-inline-size:100%; align-self:stretch;
+  grid-template-columns:minmax(0,1fr) clamp(50px,3.3vw,84px); grid-template-rows:auto 1fr auto; align-items:start; gap:0 9px }
+:root[data-theme=titan] .dashboard-plan-action h2 {grid-column:1/-1; margin:14px 0 6px; font-size:clamp(27px,3.3vw,98px); line-height:1.08; letter-spacing:-.04em; max-width:63%; text-wrap:balance; overflow-wrap:anywhere}
+:root[data-theme=titan] .dashboard-plan-action > p { grid-column:1/-1; margin:0 0 20px; font-size:clamp(13px,1vw,32px); line-height:1.36; color:#dfebff; max-width:57% }
+:root[data-theme=titan] .dashboard-plan-action .text-link {grid-column:1/-1; margin:0; justify-content:start; width:fit-content; color:#d9e7ff; min-height:44px}
+:root[data-theme=titan] .dashboard-plan-action .button-row {grid-row:3;grid-column:1; margin:0; max-inline-size:none; height:100%}
+:root[data-theme=titan] .dashboard-plan-action .button {background:white; color:#1534a6; box-shadow:0 3px 12px #02093324; min-height:100%; padding:0 8px; height:clamp(50px,3.3vw,84px)}
+:root[data-theme=titan] .dashboard-plan-action:not(:has(select)) .button-row {grid-column:1/-1}
+:root[data-theme=titan] .dashboard-plan-label, :root[data-theme=titan] #dashboard-template { grid-column:2; grid-row:3; margin:0; padding:0; align-self:stretch; width:100%; height:100%; border-radius:15px}
+:root[data-theme=titan] .dashboard-plan-label {font-size:0; display:grid; place-items:center; background:#ffffff22; color:white; border:1px solid #ffffff50}
+:root[data-theme=titan] .dashboard-plan-label::after {content:"⇄"; font-size:25px; line-height:1}
+:root[data-theme=titan] #dashboard-template { opacity:0; cursor:pointer }
+:root[data-theme=titan] .dashboard-plan-label:has(+select:focus-visible) {outline:3px solid white;outline-offset:3px}
+.titan-week { display:flex; align-items:center; gap:clamp(16px,1.7vw,50px); padding:14px 7% 22px }
+.titan-week + .week-total {display:none}
+.week-dial { width:clamp(92px,8vw,225px); aspect-ratio:1; display:grid; place-items:center; flex:none }
+.week-dial svg,.week-dial strong {grid-area:1/1}
+.week-dial svg {width:100%; stroke:var(--line); transform:rotate(0)}
+.week-dial .lit {stroke:var(--accent)}
+.week-dial strong {font-variant-numeric:tabular-nums; font-size:clamp(24px,2.4vw,64px); letter-spacing:-.05em}
+.week-dial small {color:var(--muted); font-size:.58em}
+.week-legend {display:grid;gap:6px; font-size:clamp(16px,1.18vw,35px)}
+.week-legend span {font-size:.84em;color:var(--muted)}
+:root[data-theme=titan] .week-card {order:-1}
+:root[data-theme=titan] .dashboard-start {order:-2}
+@media(min-width:901px){
+  :root[data-theme=titan] .cover-today { --cover-image:url("/art/titan-dumbbell.webp") }
+  :root[data-theme=titan] .dashboard-plan-action > p { max-width:100% }
+  :root[data-theme=titan] .dashboard-plan-action h2 {margin-top:clamp(18px,1.5vw,38px)}
+}
+@media(prefers-reduced-motion:no-preference) {
+ .look-choice {transition:background-color .16s ease,color .16s ease,border-color .16s ease}
+ .look-choice:active {transform:scale(.98)}
+}
+
+/* The header, content and sticky dock each own one safe-area inset. */
+@media(max-width:899px){
+  .app-header:not(.timed-header) + .app-main {padding-top:18px}
+  .dashboard-screen .dashboard-heading {padding-top:0}
+  .dashboard-screen .dashboard-layout {margin-top:16px}
+}
+:root:is([data-theme=titan],[data-mode=light]) {
+ --text-muted:var(--muted);
+ --chip:color-mix(in srgb,var(--accent) 8%,var(--surface));
+}
+:root:is([data-theme=titan],[data-mode=light]) :is(.view-switch a[aria-current],.previous-set-copy,.plan-item[data-current],.plan-editor-item.current,.record-gain){
+  background:var(--accent-soft); color:var(--accent); border-color:transparent; box-shadow:none
+}
+:root:is([data-theme=titan],[data-mode=light]) :is(.analytics-toolbar,.report-overview,.report-section,.report-insights,.report-record-card,.report-single-session,.workout-sheet,.workout-decision-dialog,.plan-manager > .plan-summary,.workout-layout .workout-today,.workout-layout .workout-exercise-select,.dashboard-program a) {
+  background:var(--surface); color:var(--text); border-color:var(--line)
+}
+:root:is([data-theme=titan],[data-mode=light]) :is(.report-kpis > div,.report-comparison-values > div,.report-table tbody tr:nth-child(odd),.analysis-match,.analysis-source,.analysis-repeat-bars,.chart-container,.history-session,.sync-counts span,.plan-item:not([data-current]),.month-kpis > div,.calendar-date.level-0,.activity-cell:not([class*="level-"]),.report-spark,.field :is(input,textarea,select):not(.gym-control),.rhythm-no-source-mark) {
+  background:var(--surface-2); border-color:var(--line)
+}
+:root:is([data-theme=titan],[data-mode=light]) .report-spark text {fill:var(--muted)}
+:root:is([data-theme=titan],[data-mode=light]) :is(#journal-period,.reports-screen .report-document,.expanded-chart-dialog) {background:var(--surface); color:var(--text)}
+:root:is([data-theme=titan],[data-mode=light]) .week-day.today {background:transparent}
+:root:is([data-theme=titan],[data-mode=light]) .calendar-date.level-0 {color:var(--muted)}
+:root:is([data-theme=titan],[data-mode=light]) :is(.calendar-date.future,.week-day.future) {opacity:1;color:var(--muted);background:transparent}
+:root:is([data-theme=titan],[data-mode=light]) .session-stats>div {background:var(--surface-2)}
+:root:is([data-theme=titan],[data-mode=light]) .section-cover .session-stats > div {background:#0a132ad9; color:#fff}
+:root:is([data-theme=titan],[data-mode=light]) .dashboard-start .button-row .button.full {color:var(--action-ink); background:var(--action)}
+:root[data-theme=titan] .dashboard-start .dashboard-plan-action .button-row .button.full {background:#fff; color:#1534a6}
+:root[data-theme=titan] .dashboard-plan-action h2 {text-shadow:0 2px 6px #0006534f}
+:root[data-theme=titan] .dashboard-start.section-cover {
+  background-image:linear-gradient(90deg,#030952ec 2%,#031165e0 32%,#03116500 68%),linear-gradient(0deg,#071b8d 10%,#071b8d00 48%),var(--cover-image);
+  background-size:100% 100%,100% 100%,95% auto; background-position:center,center,right top; background-color:#06135a;
+  padding-bottom:clamp(16px,1.3vw,42px)
+}
+:root[data-theme=titan] .section-masthead .progress-title-row > span {color:#dae6ff}
+:root[data-theme=titan] .week-card .week-strip {border-top:1px solid var(--line);padding-top:14px}
+:root[data-theme=titan] .week-card .week-day:not(.trained) strong {background:transparent}
+:root[data-theme=titan] .week-card .week-day.today:not(.trained) strong {color:var(--accent);outline:2px solid currentColor;outline-offset:-2px}
+:root[data-theme=titan] .dashboard-program {
+  border-radius:var(--radius); padding:clamp(16px,1.5vw,45px); background:var(--surface);box-shadow:var(--shadow);border:1px solid var(--line);
+}
+:root[data-theme=titan] .dashboard-program ol {padding:0; margin:0;list-style:none; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 1.2em}
+:root[data-theme=titan] .dashboard-program li {min-width:0}
+:root[data-theme=titan] .dashboard-program a {
+  display:flex; gap:12px; align-items:center; background:none; border:0;border-bottom:1px solid var(--line);
+  padding:12px 0; border-radius:0; text-decoration:none; font-size:clamp(14px,1vw,30px)
+}
+:root[data-theme=titan] .dashboard-program a::after{content:""; width:.45em;height:.45em; flex:none;border:solid var(--muted);border-width:1.75px 1.75px 0 0;transform:rotate(45deg);margin:0 5px 0 auto}
+:root[data-theme=titan] .dashboard-program .exercise-media {width:clamp(52px,4.7vw,154px); border-radius:12px; flex:none; overflow:hidden}
+:root[data-theme=titan] .dashboard-program-copy {display:flex;flex-direction:column-reverse;gap:3px;min-width:0;overflow-wrap:anywhere;line-height:1.26}
+:root[data-theme=titan] .dashboard-program-copy > span{font-size:.87em;color:var(--muted)}
+:root[data-theme=titan] .dashboard-program-copy > span::before{content:none}
+:root[data-theme=titan] .dashboard-program .section-heading {margin:0 0 4px; display:flex;flex-wrap:wrap;gap:4px}
+:root[data-theme=titan] .dashboard-program .section-heading h2{margin:0}
+:root[data-theme=titan] .week-calendar-link {color:var(--accent);font-weight:620}
+:root[data-theme=titan] :is(.week-day > span,.week-legend span) {font-weight:550}
+:root[data-theme=titan] .hero-card .dashboard-plan-action .text-link {text-align:left;justify-content:start;line-height:1.35;min-height:44px;margin:0}
+@media(max-width:1499px) {
+  :root[data-theme=titan] .dashboard-program {display:block;grid-column:1/-1}
+  :root[data-theme=titan] .dashboard-start {grid-row:auto}
+  :root[data-theme=titan] .dashboard-plan-action {padding:0}
+}
+@media(min-width:900px) and (max-width:1499px){
+  :root[data-theme=titan] .dashboard-layout {display:grid;grid-template-columns:1.55fr 1fr;gap:20px;align-items:stretch}
+  :root[data-theme=titan] .dashboard-layout:has(.dashboard-program) .dashboard-program {grid-column:1; grid-row:2 / span 2}
+  :root[data-theme=titan] .dashboard-layout .dashboard-progress {grid-column:auto}
+}
+@media(max-width:899px) {
+  :root[data-theme=titan] .dashboard-program ol {grid-template-columns:minmax(0,1fr)}
+  :root[data-theme=titan] .dashboard-plan-action .text-link {font-size:13px}
+  :root[data-theme=titan] .dashboard-start.section-cover {
+    background-image:linear-gradient(90deg,#030952ff 5%,#051667e8 36%,#04156500 71%),linear-gradient(0deg,#071b8d 42%,#071b8d00 55%),var(--cover-image);
+    background-color:#071b8d; background-size:100% 100%,100% 260px,94% auto; background-position:center,center top,right top;
+    padding-block:19px 6px; min-height:235px;
+  }
+  :root[data-theme=titan] .dashboard-plan-action > p {max-width:50%;font-size:14px; margin-bottom:31px}
+  :root[data-theme=titan] .dashboard-plan-action h2 {max-width:65%;font-size:clamp(24px,6.6vw,32px)}
+  :root[data-theme=titan] .section-masthead .progress-title-row {display:grid; gap:6px;justify-content:start}
+  :root[data-theme=titan] .section-masthead :is(.screen-title,.eyebrow) {text-shadow:0 1px 5px #0613458a}
+  :root[data-theme=titan] .dashboard-program .section-heading h2 {font-size:18px}
+}
+@media(max-width:365px) { :root[data-theme=titan] .dashboard-heading {flex-wrap:wrap} }
+
+
+/* Form text, hints and warnings must match their own backdrop in either scheme. */
+:root :is(input,textarea)::placeholder {color:var(--muted);opacity:1}
+:root :is(input,textarea,select):not([type=checkbox],[type=radio],[type=range]) {caret-color:var(--text)}
+:root :is(#report-comment,.card section textarea,.card.section textarea,.workout-sheet textarea) {
+  border:1px solid var(--control-border); color:var(--text); background:var(--surface-2);
+  width:100%; min-height:84px; border-radius:12px; padding:12px; font-size:16px;
+}
+:root :is(input,textarea,select):autofill {-webkit-text-fill-color:var(--text);box-shadow:inset 0 0 0 40em var(--surface-2)}
+:root[data-mode=light] :is(.button.danger,.month-comparison.negative strong,.plan-actions button:last-child,.workout-finish-action) {color:var(--danger)}
+:root[data-mode=light] .plan-current-label {color:var(--accent); background:var(--surface)}
+:root[data-mode=light] .plan-set-count {color:var(--muted)}
+:root[data-mode=light] [data-muscle-color="steel"] {--muscle-accent:#315986}
+:root[data-mode=light] [data-muscle-color="violet"] {--muscle-accent:#63449a}
+:root[data-mode=light] [data-muscle-color="sand"] {--muscle-accent:#84510f}
+:root[data-mode=light] [data-muscle-color="teal"] {--muscle-accent:#0a665c}
+:root[data-mode=light] .button.danger { background:#fff0f1; border-color:#edb3b8 }
+:root[data-mode=light] .plan-actions button:last-child { background:#fff0f1 }
+:root[data-theme=titan] :is(.cover-settings,.cover-reports)::before {content:none}
+:root[data-theme=titan] :is(.section-masthead,.workout-topline.section-cover,.session-cover) {
+  isolation:isolate; position:relative; overflow:hidden; background:linear-gradient(115deg,#051441,#09268e 70%,#07145a)
+}
+:root[data-theme=titan] :is(.section-masthead,.workout-topline.section-cover,.session-cover)::after {
+  content:""; position:absolute; z-index:-1; inset:0 0 0 auto; width:45%; pointer-events:none; height:100%;
+  background:var(--cover-image) center / cover no-repeat;
+  -webkit-mask-image:linear-gradient(90deg,transparent 2%,#000 50%);
+  mask-image:linear-gradient(90deg,transparent 2%,#000 50%);
+}
+:root[data-theme=titan] .section-masthead.cover-workout .screen-title,
+:root[data-theme=titan] .section-masthead.cover-workout .screen-lead {max-width:60%;text-wrap:balance}
+:root[data-theme=titan] .workout-topline.section-cover .screen-title {max-width:70%; overflow-wrap:anywhere}
+:root[data-theme=titan] .session-cover::after {background-size:cover; background-position:center; opacity:.5}
+:root[data-theme=titan] .session-cover .session-heading {max-width:75%}
+:root[data-theme=titan] .section-masthead .screen-title {max-width:75%;text-wrap:balance; overflow-wrap:anywhere}
+:root[data-theme=titan] .dashboard-plan-action .button-row .button {gap:6px; line-height:1.16}
+:root[data-theme=titan] .dashboard-plan-action .dashboard-plan-label {background:#1435ac; border-color:#ffffff69}
+:root[data-theme=titan] .dashboard-plan-label::after {display:block; line-height:1; transform:translateY(-1px)}
+:root[data-theme=titan] .week-dial {position:relative}
+:root[data-theme=titan] .week-dial::before {content:"";position:absolute;inset:-6%;border-radius:50%;background:repeating-conic-gradient(var(--control-border) 0deg 1deg,transparent 1deg 8deg);mask-image:radial-gradient(closest-side,transparent 91%,#000 93%);opacity:.65}
+:root[data-theme=titan] .week-dial .lit {stroke:var(--accent)}
+@media(min-width:900px) {
+  :root[data-theme=titan] :is(.section-masthead,.workout-topline.section-cover)::after {
+    width:auto; aspect-ratio:2.1; max-width:48%; right:4%;
+    background-position:center; background-size:auto 165%;
+    -webkit-mask-image:linear-gradient(90deg,transparent 10%,#000 30%,#000 70%,transparent 90%);
+    mask-image:linear-gradient(90deg,transparent 10%,#000 30%,#000 70%,transparent 90%)
+  }
+  :root[data-theme=titan] .dashboard-start .dashboard-plan-action {max-inline-size:min(max(305px,50%),550px)}
+  :root[data-theme=titan] .dashboard-start .dashboard-plan-action h2 {max-width:100%;font-size:clamp(34px,3.05vw,80px)}
+  :root[data-theme=titan] .top-nav .nav-item.active {background:transparent}
+}
+@media(max-width:899px){
+  :root[data-theme=titan] .dashboard-heading .eyebrow {padding:.72em .95em}
+}
+@media(prefers-reduced-motion:reduce) { .screen {animation:none} }
+
+
+/* Native controls and autofill can otherwise inherit the system's opposite scheme. */
+:root :is(.correction,.rest-dialog,.workout-sheet,.settings-screen,.analytics-toolbar,.report-period,.plan-editor,.optional-fields) :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea),
+:root .search { color:var(--text); background-color:var(--surface-2); border-color:var(--control-border) }
+:root :is(.correction,.optional-fields) textarea {padding:10px 12px; border:1px solid var(--control-border); border-radius:12px; font-size:16px; width:100%}
+:root :is(input,textarea,select):focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+:root .optional-fields {background:transparent}
+:root[data-mode=light] :is(.correct-set,.set-number,.exercise-directory-controls input,.recent-set button) {box-shadow:none}
+:root[data-theme=titan] .section-masthead.cover-workout::after {width:50%;background-position:66% center}
+:root[data-theme=titan] .workout-topline.section-cover::after {width:min(36%,220px); background-size:cover; background-position:center}
+:root[data-theme=titan] .workout-topline.section-cover .screen-title {font-size:clamp(20px,1.8vw,42px)}
+:root[data-theme=titan] .section-masthead .progress-title-row .screen-title {max-width:100%}
+:root[data-theme=titan] .section-masthead.cover-workout .screen-title {max-width:60%}
+:root[data-theme=titan] .dashboard-program a:hover .dashboard-program-copy strong {color:var(--accent)}
+
+/* Keep controls opaque across mode switches and Safari's native date picker. */
+:root[data-theme=amber][data-mode=light] #dashboard-template {
+  color-scheme:light; background-color:#fffaf2; color:#261b10; border-color:#d6c6af;
+}
+:root :is(.gym-control, .date-range-control input, .search, .correction textarea, .card textarea) {
+  -webkit-text-fill-color:currentColor
+}
+:root :is(input,textarea)::placeholder { -webkit-text-fill-color:var(--muted) }
+:root :is(.button[disabled],.calendar-control:disabled,.plan-actions button:disabled,.segmented-control button:disabled) {
+  opacity:1; border-color:var(--line); background:var(--surface-2); color:var(--muted); box-shadow:none; cursor:not-allowed
+}
+:root .section-cover :is(.button[disabled],.calendar-control:disabled) {background:#283149; color:#d5ddf0}
+:root :is(.screen-title, .look-heading, .header-actions) {overflow-wrap:anywhere}
+:root[data-theme=titan] .look-choice {transition-property:transform}
+@media(min-width:520px) and (max-width:899px){
+  :root[data-theme=titan] .dashboard-start.section-cover {
+    min-height:clamp(290px,47vw,410px); background-size:100% 100%,100% 100%,92% auto;
+    background-image:linear-gradient(90deg,#030952 10%,#032188aa 37%,transparent 73%),linear-gradient(0deg,#06146f 7%,transparent 36%),var(--cover-image)
+  }
+  :root[data-theme=titan] .dashboard-plan-action {max-inline-size:58%}
+  :root[data-theme=titan] .dashboard-plan-action h2 {max-width:98%}
+}

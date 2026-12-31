@@ -1,7 +1,13 @@
+import { uiText } from "./ui-language.js";
 const RPE_PATTERN = /^RPE\s+([0-9]+(?:[.,][0-9]+)?)\s*(?:·\s*)?/i;
 
 export function exerciseNoteFromComment(comment) {
   return String(comment || "").replace(RPE_PATTERN, "").trim();
+}
+
+// An explicit empty string is a choice. Only a fresh form inherits a historical note.
+export function suggestedExerciseNote(draft, lastInputs, currentSet, previousSet) {
+  return draft?.notes ?? lastInputs?.notes ?? exerciseNoteFromComment((currentSet ?? previousSet)?.comment);
 }
 
 export function rpeFromComment(comment) {
@@ -28,7 +34,7 @@ export function parseDecimalInput(value) {
 }
 
 export function displayDecimalInput(value) {
-  return String(value ?? "").replace(".", ",");
+  return String(value ?? "").replace(".", uiText(",", "."));
 }
 
 export function displaySetComment(comment) {
@@ -43,6 +49,6 @@ export function formatTimeSpent(seconds) {
   const totalMinutes = Math.max(0, Math.round(Number(seconds) / 60));
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
-  if (!hours) return `${totalMinutes} мин`;
-  return minutes ? `${hours} ч ${minutes} мин` : `${hours} ч`;
+  if (!hours) return `${totalMinutes} ${uiText("мин", "min")}`;
+  return minutes ? `${hours} ${uiText("ч", "hr")} ${minutes} ${uiText("мин", "min")}` : `${hours} ${uiText("ч", "hr")}`;
 }
